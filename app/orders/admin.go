@@ -1,0 +1,108 @@
+package orders
+
+import (
+	"context"
+	"time"
+
+	"github.com/forgego/forge/admin"
+	"github.com/forgego/forge/orm"
+)
+
+// RegisterAdmin registers Order, OrderItem, and Payment with the Forge admin site.
+func RegisterAdmin() error {
+	if _, err := admin.Register(&admin.Config[Order]{
+		ListDisplay: []admin.Field{
+			OrderFieldsInstance.Id,
+			OrderFieldsInstance.OrderNumber,
+			OrderFieldsInstance.CustomerEmail,
+			OrderFieldsInstance.Status,
+			OrderFieldsInstance.PaymentStatus,
+			OrderFieldsInstance.Total,
+			OrderFieldsInstance.CreatedAt,
+		},
+		ListDisplayLinks: []admin.Field{OrderFieldsInstance.Id, OrderFieldsInstance.OrderNumber},
+		ListFilter:       []admin.Field{OrderFieldsInstance.Status, OrderFieldsInstance.PaymentStatus},
+		SearchFields:     []admin.Field{OrderFieldsInstance.OrderNumber, OrderFieldsInstance.CustomerEmail, OrderFieldsInstance.TrackingNumber},
+		ReadOnlyFields:   []string{"order_number", "subtotal", "discount_amount", "tax_amount", "shipping_amount", "total", "created_at", "updated_at"},
+		Ordering:         []admin.Field{OrderFieldsInstance.CreatedAt.Desc()},
+		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[Order], user interface{}, obj *Order) bool {
+			// Orders are financial records; disallow deletion in admin.
+			return false
+		},
+		Actions: []admin.Action[Order]{
+			{
+				Name:  "mark_shipped",
+				Label: "Mark selected orders as shipped",
+				Handler: func(ctx context.Context, objs []*Order) error {
+					now := time.Now().UTC()
+					for _, o := range objs {
+						if o.Status == "cancelled" || o.Status == "refunded" {
+							continue
+						}
+						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+							"status":     "shipped",
+							"shipped_at": now,
+						}); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
+			},
+			{
+				Name:  "mark_delivered",
+				Label: "Mark selected orders as delivered",
+				Handler: func(ctx context.Context, objs []*Order) error {
+					now := time.Now().UTC()
+					for _, o := range objs {
+						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+							"status":       "delivered",
+							"delivered_at": now,
+						}); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
+			},
+		},
+	}); err != nil {
+		return err
+	}
+
+	if _, err := admin.Register(&admin.Config[OrderItem]{
+		ListDisplay: []admin.Field{
+			OrderItemFieldsInstance.Id,
+			OrderItemFieldsInstance.OrderId,
+			OrderItemFieldsInstance.Sku,
+			OrderItemFieldsInstance.ProductName,
+			OrderItemFieldsInstance.Quantity,
+			OrderItemFieldsInstance.UnitPrice,
+			OrderItemFieldsInstance.LineTotal,
+		},
+		SearchFields: []admin.Field{OrderItemFieldsInstance.Sku, OrderItemFieldsInstance.ProductName},
+	}); err != nil {
+		return err
+	}
+
+	if _, err := admin.Register(&admin.Config[Payment]{
+		ListDisplay: []admin.Field{
+			PaymentFieldsInstance.Id,
+			PaymentFieldsInstance.OrderId,
+			PaymentFieldsInstance.TransactionId,
+			PaymentFieldsInstance.Provider,
+			PaymentFieldsInstance.Amount,
+			PaymentFieldsInstance.Status,
+			PaymentFieldsInstance.PaidAt,
+		},
+		ListFilter:   []admin.Field{PaymentFieldsInstance.Status, PaymentFieldsInstance.Provider},
+		SearchFields: []admin.Field{PaymentFieldsInstance.TransactionId},
+		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[Payment], user interface{}, obj *Payment) bool {
+			return false
+		},
+	}); err != nil {
+		return err
+	}
+
+	return nil
+}

@@ -1,0 +1,28 @@
+database:
+  driver: postgres
+  host: localhost
+  port: 5432
+  user: postgres
+  password: postgres
+  name: ecommerce_db
+  sslmode: disable
+
+server:
+  host: 127.0.0.1
+  port: 8000
+  read_timeout: 30
+  write_timeout: 30
+  graceful_timeout: 10
+
+admin:
+  enabled: true
+  path: /admin
+
+logging:
+  level: info
+  format: console
+
+security:
+  csrf_exempt_paths:
+    - /admin/api
+    - /api

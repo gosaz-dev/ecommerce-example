@@ -1,0 +1,787 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Forge Commerce — Reference Storefront</title>
+  <style>
+    :root {
+      --bg: #f8fafc;
+      --surface: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --primary: #2563eb;
+      --primary-hover: #1d4ed8;
+      --success: #059669;
+      --warning: #d97706;
+      --danger: #dc2626;
+      --radius: 12px;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+    }
+    header {
+      position: sticky;
+      top: 0;
+      z-index: 20;
+      background: rgba(255,255,255,0.94);
+      backdrop-filter: blur(8px);
+      border-bottom: 1px solid var(--border);
+    }
+    .nav {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 14px 20px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 16px;
+      flex-wrap: wrap;
+    }
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-weight: 800;
+      font-size: 1.15rem;
+      letter-spacing: -0.02em;
+    }
+    .brand-badge {
+      background: var(--primary);
+      color: #fff;
+      padding: 4px 8px;
+      border-radius: 8px;
+      font-size: 0.78rem;
+      font-weight: 700;
+    }
+    .nav-actions {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+    .btn {
+      border: 1px solid var(--border);
+      background: var(--surface);
+      color: var(--text);
+      padding: 8px 14px;
+      border-radius: 9px;
+      font-weight: 600;
+      font-size: 0.875rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+    }
+    .btn:hover { background: #f1f5f9; }
+    .btn-primary {
+      background: var(--primary);
+      border-color: var(--primary);
+      color: #fff;
+    }
+    .btn-primary:hover { background: var(--primary-hover); }
+    .btn-danger {
+      background: #fef2f2;
+      border-color: #fecaca;
+      color: var(--danger);
+    }
+    .btn-sm { padding: 5px 10px; font-size: 0.8rem; }
+    .demo-bar {
+      background: #eff6ff;
+      border-bottom: 1px solid #bfdbfe;
+      padding: 10px 20px;
+      font-size: 0.85rem;
+    }
+    .demo-bar-inner {
+      max-width: 1240px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    .container {
+      max-width: 1240px;
+      margin: 0 auto;
+      padding: 24px 20px 64px;
+    }
+    .tabs {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 20px;
+    }
+    .tab {
+      padding: 8px 16px;
+      border-radius: 999px;
+      border: 1px solid var(--border);
+      background: var(--surface);
+      font-weight: 600;
+      font-size: 0.88rem;
+      cursor: pointer;
+    }
+    .tab.active {
+      background: var(--text);
+      color: #fff;
+      border-color: var(--text);
+    }
+    .filters {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 16px;
+      margin-bottom: 24px;
+      display: grid;
+      grid-template-columns: 2fr 1fr 1fr 1fr auto;
+      gap: 12px;
+      align-items: center;
+    }
+    @media (max-width: 900px) {
+      .filters { grid-template-columns: 1fr 1fr; }
+    }
+    input, select, textarea {
+      width: 100%;
+      padding: 9px 12px;
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      font-size: 0.9rem;
+      background: #fff;
+      color: var(--text);
+    }
+    .grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(270px, 1fr));
+      gap: 20px;
+    }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+    }
+    .card:hover {
+      transform: translateY(-2px);
+      box-shadow: 0 10px 25px -12px rgba(15, 23, 42, 0.18);
+    }
+    .card-img {
+      width: 100%;
+      height: 190px;
+      object-fit: cover;
+      background: #e2e8f0;
+      cursor: pointer;
+    }
+    .card-body {
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      flex: 1;
+    }
+    .card-title {
+      font-weight: 700;
+      font-size: 1rem;
+      margin: 0;
+      cursor: pointer;
+    }
+    .card-desc {
+      font-size: 0.85rem;
+      color: var(--muted);
+      margin: 0;
+      flex: 1;
+    }
+    .price-row {
+      display: flex;
+      align-items: baseline;
+      gap: 8px;
+    }
+    .price { font-weight: 800; font-size: 1.15rem; }
+    .compare { color: var(--muted); text-decoration: line-through; font-size: 0.85rem; }
+    .pill {
+      display: inline-block;
+      padding: 2px 8px;
+      border-radius: 999px;
+      font-size: 0.74rem;
+      font-weight: 600;
+      background: #f1f5f9;
+      color: #334155;
+    }
+    .pill-green { background: #ecfdf5; color: var(--success); }
+    .pill-amber { background: #fffbeb; color: var(--warning); }
+    .pill-red { background: #fef2f2; color: var(--danger); }
+    .drawer-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.45);
+      z-index: 40;
+      display: none;
+      justify-content: flex-end;
+    }
+    .drawer-backdrop.open { display: flex; }
+    .drawer {
+      width: min(440px, 100vw);
+      background: var(--surface);
+      height: 100%;
+      padding: 20px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+    }
+    .modal-backdrop {
+      position: fixed;
+      inset: 0;
+      background: rgba(15,23,42,0.5);
+      z-index: 50;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 16px;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal {
+      background: var(--surface);
+      border-radius: var(--radius);
+      max-width: 720px;
+      width: 100%;
+      max-height: 90vh;
+      overflow-y: auto;
+      padding: 24px;
+    }
+    .toast {
+      position: fixed;
+      bottom: 20px;
+      right: 20px;
+      background: var(--text);
+      color: #fff;
+      padding: 10px 16px;
+      border-radius: 10px;
+      font-size: 0.88rem;
+      font-weight: 600;
+      z-index: 60;
+      display: none;
+    }
+    .section-card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: 20px;
+      margin-bottom: 20px;
+    }
+    .row-between {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="nav">
+      <div class="brand">
+        <span class="brand-badge">FORGE</span>
+        <span>Forge Commerce</span>
+      </div>
+      <div class="nav-actions">
+        <span id="userBadge" class="pill">Guest</span>
+        <button class="btn" onclick="openAuthModal()" id="authBtn">Sign In</button>
+        <button class="btn btn-primary" onclick="openCart()">Cart (<span id="cartCount">0</span>)</button>
+        <a class="btn" href="/admin/" target="_blank">Admin Console ↗</a>
+      </div>
+    </div>
+  </header>
+
+  <div class="demo-bar">
+    <div class="demo-bar-inner">
+      <div>
+        <strong>Quick Demo Login:</strong>
+        <button class="btn btn-sm" onclick="demoLogin('alice@example.com','Customer123!')">Alice (VIP Customer)</button>
+        <button class="btn btn-sm" onclick="demoLogin('bob@example.com','Customer123!')">Bob (Customer)</button>
+        <button class="btn btn-sm" onclick="demoLogin('admin@forge-shop.local','Admin123!')">Admin (Staff)</button>
+      </div>
+      <div>
+        Coupons: <code>FORGE20</code> (20% off) · <code>SAVE25</code> ($25 off $100+) · <code>FREESHIP</code>
+      </div>
+    </div>
+  </div>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab active" id="tabCatalog" onclick="switchTab('catalog')">Storefront Catalog</button>
+      <button class="tab" id="tabAccount" onclick="switchTab('account')">Customer Dashboard</button>
+    </div>
+
+    <section id="catalogView">
+      <div class="filters">
+        <input id="qInput" type="search" placeholder="Search products, SKU, keywords..." oninput="debouncedSearch()" />
+        <select id="catSelect" onchange="loadProducts()">
+          <option value="">All Categories</option>
+        </select>
+        <select id="sortSelect" onchange="loadProducts()">
+          <option value="">Featured</option>
+          <option value="price_asc">Price: Low to High</option>
+          <option value="price_desc">Price: High to Low</option>
+          <option value="rating">Top Rated</option>
+        </select>
+        <label style="display:flex;align-items:center;gap:6px;font-size:0.86rem;font-weight:600;white-space:nowrap;">
+          <input type="checkbox" id="inStockOnly" onchange="loadProducts()" style="width:auto;" /> In stock only
+        </label>
+        <button class="btn" onclick="resetFilters()">Reset</button>
+      </div>
+
+      <div id="productGrid" class="grid"></div>
+    </section>
+
+    <section id="accountView" style="display:none;">
+      <div id="accountContent" class="section-card">
+        <p>Sign in with a demo account above or your own credentials to view your VIP tier, saved addresses, and order history.</p>
+      </div>
+    </section>
+  </div>
+
+  <!-- Cart Drawer -->
+  <div id="cartDrawer" class="drawer-backdrop" onclick="if(event.target===this) closeCart()">
+    <div class="drawer">
+      <div class="row-between">
+        <h2 style="margin:0;">Shopping Cart</h2>
+        <button class="btn btn-sm" onclick="closeCart()">Close</button>
+      </div>
+      <div id="cartItems" style="flex:1;display:flex;flex-direction:column;gap:10px;"></div>
+      <div style="border-top:1px solid var(--border);padding-top:12px;">
+        <div style="display:flex;gap:8px;margin-bottom:12px;">
+          <input id="couponInput" placeholder="Coupon code (e.g. FORGE20)" />
+          <button class="btn" onclick="applyCoupon()">Apply</button>
+        </div>
+        <div id="cartTotals" style="font-size:0.9rem;display:grid;gap:4px;"></div>
+        <button class="btn btn-primary" style="width:100%;justify-content:center;margin-top:12px;" onclick="openCheckout()">Proceed to Checkout</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Product Detail Modal -->
+  <div id="detailModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('detailModal')">
+    <div class="modal" id="detailBody"></div>
+  </div>
+
+  <!-- Auth Modal -->
+  <div id="authModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('authModal')">
+    <div class="modal" style="max-width:420px;">
+      <div class="row-between">
+        <h3 style="margin:0;">Sign In / Register</h3>
+        <button class="btn btn-sm" onclick="closeModal('authModal')">Close</button>
+      </div>
+      <div style="display:grid;gap:10px;margin-top:14px;">
+        <input id="loginEmail" placeholder="Email or username" value="alice@example.com" />
+        <input id="loginPassword" type="password" placeholder="Password" value="Customer123!" />
+        <button class="btn btn-primary" onclick="loginWithForm()">Sign In</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Checkout Modal -->
+  <div id="checkoutModal" class="modal-backdrop" onclick="if(event.target===this) closeModal('checkoutModal')">
+    <div class="modal" style="max-width:480px;">
+      <div class="row-between">
+        <h3 style="margin:0;">Atomic Checkout</h3>
+        <button class="btn btn-sm" onclick="closeModal('checkoutModal')">Close</button>
+      </div>
+      <div style="display:grid;gap:10px;margin-top:14px;">
+        <input id="shipName" placeholder="Recipient Name" value="Alice Walker" />
+        <input id="shipLine1" placeholder="Street Address" value="742 Market Street, Suite 4B" />
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;">
+          <input id="shipCity" placeholder="City" value="San Francisco" />
+          <input id="shipPostal" placeholder="Postal Code" value="94103" />
+        </div>
+        <input id="shipCard" placeholder="Demo Card Last 4" value="4242" maxlength="4" />
+        <button class="btn btn-primary" onclick="submitCheckout()">Place Order</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast"></div>
+
+  <script>
+    let authToken = localStorage.getItem('forge_token') || '';
+    let currentUser = null;
+    let searchTimer = null;
+
+    function headers(extra = {}) {
+      const h = { 'Content-Type': 'application/json', ...extra };
+      if (authToken) h['Authorization'] = 'Bearer ' + authToken;
+      return h;
+    }
+
+    function showToast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg;
+      el.style.display = 'block';
+      setTimeout(() => el.style.display = 'none', 2800);
+    }
+
+    function debouncedSearch() {
+      clearTimeout(searchTimer);
+      searchTimer = setTimeout(loadProducts, 220);
+    }
+
+    function resetFilters() {
+      document.getElementById('qInput').value = '';
+      document.getElementById('catSelect').value = '';
+      document.getElementById('sortSelect').value = '';
+      document.getElementById('inStockOnly').checked = false;
+      loadProducts();
+    }
+
+    function switchTab(tab) {
+      document.getElementById('catalogView').style.display = tab === 'catalog' ? 'block' : 'none';
+      document.getElementById('accountView').style.display = tab === 'account' ? 'block' : 'none';
+      document.getElementById('tabCatalog').classList.toggle('active', tab === 'catalog');
+      document.getElementById('tabAccount').classList.toggle('active', tab === 'account');
+      if (tab === 'account') loadAccount();
+    }
+
+    async function init() {
+      await loadCategories();
+      await refreshMe();
+      await loadProducts();
+      await loadCart();
+    }
+
+    async function loadCategories() {
+      const res = await fetch('/api/v1/categories/');
+      const data = await res.json();
+      const list = data.results || data || [];
+      const sel = document.getElementById('catSelect');
+      list.forEach(c => {
+        const opt = document.createElement('option');
+        opt.value = c.id;
+        opt.textContent = c.name;
+        sel.appendChild(opt);
+      });
+    }
+
+    async function loadProducts() {
+      const params = new URLSearchParams();
+      const q = document.getElementById('qInput').value.trim();
+      const cat = document.getElementById('catSelect').value;
+      const sort = document.getElementById('sortSelect').value;
+      const inStock = document.getElementById('inStockOnly').checked;
+      if (q) params.set('q', q);
+      if (cat) params.set('category_id', cat);
+      if (sort) params.set('sort', sort);
+      if (inStock) params.set('in_stock', 'true');
+
+      const res = await fetch('/api/v1/catalog/search?' + params.toString());
+      const data = await res.json();
+      const grid = document.getElementById('productGrid');
+      const items = data.results || [];
+      if (!items.length) {
+        grid.innerHTML = '<div class="section-card">No matching products found.</div>';
+        return;
+      }
+      grid.innerHTML = items.map(p => `
+        <div class="card">
+          <img class="card-img" src="${p.image_url || ''}" alt="${p.name}" onclick="openDetail(${p.id})" />
+          <div class="card-body">
+            <div class="row-between">
+              <span class="pill ${p.stock_quantity <= 5 ? 'pill-amber' : 'pill-green'}">${p.stock_quantity > 0 ? p.stock_quantity + ' in stock' : 'Out of stock'}</span>
+              <span style="font-size:0.8rem;color:var(--muted);">★ ${(p.rating_average || 0).toFixed(1)} (${p.rating_count || 0})</span>
+            </div>
+            <h3 class="card-title" onclick="openDetail(${p.id})">${p.name}</h3>
+            <p class="card-desc">${p.short_description || ''}</p>
+            <div class="price-row">
+              <span class="price">$${Number(p.price).toFixed(2)}</span>
+              ${p.compare_at_price > p.price ? `<span class="compare">$${Number(p.compare_at_price).toFixed(2)}</span>` : ''}
+            </div>
+            <div style="display:flex;gap:8px;margin-top:6px;">
+              <button class="btn btn-primary" style="flex:1;justify-content:center;" onclick="addToCart(${p.id}, 0)">Add to Cart</button>
+              <button class="btn" onclick="openDetail(${p.id})">Details</button>
+            </div>
+          </div>
+        </div>
+      `).join('');
+    }
+
+    async function openDetail(id) {
+      const res = await fetch('/api/v1/products/' + id + '/detail');
+      const d = await res.json();
+      const p = d.product;
+      const variants = d.variants || [];
+      const tags = d.tags || [];
+      const reviews = d.reviews || [];
+      document.getElementById('detailBody').innerHTML = `
+        <div class="row-between">
+          <h2 style="margin:0;">${p.name}</h2>
+          <button class="btn btn-sm" onclick="closeModal('detailModal')">Close</button>
+        </div>
+        <p style="color:var(--muted);margin:6px 0 12px;">SKU: ${p.sku} · ${d.category ? d.category.name : ''}</p>
+        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
+          ${tags.map(t => `<span class="pill">${t.name}</span>`).join('')}
+        </div>
+        <p>${p.description || p.short_description}</p>
+        <div style="margin:14px 0;">
+          <label style="font-weight:600;font-size:0.85rem;">Variant</label>
+          <select id="detailVariant">
+            ${variants.length ? variants.map(v => `<option value="${v.id}">${v.name} — $${Number(v.price_override || p.price).toFixed(2)} (${v.stock_quantity} left)</option>`).join('') : '<option value="0">Standard</option>'}
+          </select>
+        </div>
+        <button class="btn btn-primary" onclick="addToCart(${p.id}, Number(document.getElementById('detailVariant').value)); closeModal('detailModal');">Add Selected to Cart</button>
+        <hr style="margin:20px 0;border:none;border-top:1px solid var(--border);" />
+        <h3>Customer Reviews (${reviews.length})</h3>
+        ${reviews.map(r => `
+          <div style="padding:10px 0;border-bottom:1px solid var(--border);">
+            <div class="row-between">
+              <strong>${'★'.repeat(r.rating)} ${r.title}</strong>
+              ${r.is_verified_purchase ? '<span class="pill pill-green">Verified Purchase</span>' : ''}
+            </div>
+            <p style="margin:4px 0;font-size:0.88rem;color:var(--muted);">${r.body}</p>
+          </div>
+        `).join('') || '<p style="color:var(--muted);">No reviews yet.</p>'}
+        <div style="margin-top:14px;display:grid;gap:8px;">
+          <strong>Write a Review</strong>
+          <select id="revRating">
+            <option value="5">5 Stars</option><option value="4">4 Stars</option><option value="3">3 Stars</option>
+          </select>
+          <input id="revTitle" placeholder="Review headline" />
+          <textarea id="revBody" rows="2" placeholder="Share your experience..."></textarea>
+          <button class="btn" onclick="submitReview(${p.id})">Submit Review</button>
+        </div>
+      `;
+      document.getElementById('detailModal').classList.add('open');
+    }
+
+    async function submitReview(productId) {
+      const res = await fetch('/api/v1/reviews/submit', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({
+          product_id: productId,
+          rating: Number(document.getElementById('revRating').value),
+          title: document.getElementById('revTitle').value,
+          body: document.getElementById('revBody').value
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) return showToast(d.error || 'Sign in to review');
+      showToast('Review published!');
+      openDetail(productId);
+      loadProducts();
+    }
+
+    async function loadCart() {
+      const res = await fetch('/api/v1/cart', { headers: headers() });
+      const data = await res.json();
+      const items = data.items || [];
+      const c = data.cart || {};
+      const count = items.reduce((acc, it) => acc + it.quantity, 0);
+      document.getElementById('cartCount').textContent = count;
+
+      document.getElementById('cartItems').innerHTML = items.map(it => `
+        <div style="border:1px solid var(--border);border-radius:10px;padding:10px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <div>
+            <div style="font-weight:600;font-size:0.9rem;">${it.product_name}</div>
+            <div style="font-size:0.78rem;color:var(--muted);">${it.variant_name || it.sku} · $${Number(it.unit_price).toFixed(2)}</div>
+          </div>
+          <div style="display:flex;align-items:center;gap:6px;">
+            <button class="btn btn-sm" onclick="updateCartItem(${it.id}, ${it.quantity - 1})">-</button>
+            <span>${it.quantity}</span>
+            <button class="btn btn-sm" onclick="updateCartItem(${it.id}, ${it.quantity + 1})">+</button>
+          </div>
+        </div>
+      `).join('') || '<p style="color:var(--muted);">Your cart is empty.</p>';
+
+      document.getElementById('cartTotals').innerHTML = `
+        <div class="row-between"><span>Subtotal</span><span>$${Number(c.subtotal || 0).toFixed(2)}</span></div>
+        <div class="row-between"><span>Discount ${data.coupon_code ? '('+data.coupon_code+')' : ''}</span><span>-$${Number(c.discount_amount || 0).toFixed(2)}</span></div>
+        <div class="row-between"><span>Tax (8%)</span><span>$${Number(c.tax_amount || 0).toFixed(2)}</span></div>
+        <div class="row-between"><span>Shipping</span><span>$${Number(c.shipping_amount || 0).toFixed(2)}</span></div>
+        <div class="row-between" style="font-weight:800;font-size:1.05rem;margin-top:4px;"><span>Total</span><span>$${Number(c.total || 0).toFixed(2)}</span></div>
+      `;
+    }
+
+    async function addToCart(productId, variantId) {
+      const res = await fetch('/api/v1/cart/items', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ product_id: productId, variant_id: variantId, quantity: 1 })
+      });
+      const d = await res.json();
+      if (!res.ok) return showToast(d.error || 'Could not add item');
+      showToast('Added to cart');
+      await loadCart();
+    }
+
+    async function updateCartItem(id, qty) {
+      await fetch('/api/v1/cart/items/' + id, {
+        method: qty <= 0 ? 'DELETE' : 'PATCH',
+        headers: headers(),
+        body: JSON.stringify({ quantity: qty })
+      });
+      await loadCart();
+    }
+
+    async function applyCoupon() {
+      const code = document.getElementById('couponInput').value.trim();
+      if (!code) return;
+      const res = await fetch('/api/v1/cart/apply-coupon', {
+        method: 'POST',
+        headers: headers(),
+        body: JSON.stringify({ code })
+      });
+      const d = await res.json();
+      if (!res.ok) return showToast(d.error || 'Invalid coupon');
+      showToast('Coupon applied!');
+      await loadCart();
+    }
+
+    async function demoLogin(email, password) {
+      await performLogin(email, password);
+    }
+
+    async function loginWithForm() {
+      await performLogin(document.getElementById('loginEmail').value, document.getElementById('loginPassword').value);
+      closeModal('authModal');
+    }
+
+    async function performLogin(username, password) {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password })
+      });
+      const d = await res.json();
+      if (!res.ok) return showToast(d.error || 'Login failed');
+      authToken = d.session_key || '';
+      localStorage.setItem('forge_token', authToken);
+      await refreshMe();
+      await loadCart();
+      if (document.getElementById('accountView').style.display === 'block') await loadAccount();
+      showToast('Signed in as ' + (d.user?.email || username));
+    }
+
+    async function refreshMe() {
+      if (!authToken) {
+        currentUser = null;
+        document.getElementById('userBadge').textContent = 'Guest';
+        document.getElementById('authBtn').textContent = 'Sign In';
+        document.getElementById('authBtn').onclick = openAuthModal;
+        return;
+      }
+      const res = await fetch('/api/auth/me', { headers: headers() });
+      if (!res.ok) {
+        authToken = '';
+        localStorage.removeItem('forge_token');
+        return refreshMe();
+      }
+      currentUser = await res.json();
+      document.getElementById('userBadge').textContent = currentUser.email + (currentUser.is_staff ? ' (Staff)' : '');
+      document.getElementById('authBtn').textContent = 'Sign Out';
+      document.getElementById('authBtn').onclick = () => {
+        authToken = '';
+        localStorage.removeItem('forge_token');
+        refreshMe();
+        loadCart();
+      };
+    }
+
+    async function loadAccount() {
+      const el = document.getElementById('accountContent');
+      if (!authToken) {
+        el.innerHTML = '<p>Please sign in (use a Quick Demo Login button above) to view your Customer Dashboard.</p>';
+        return;
+      }
+      const res = await fetch('/api/v1/account/overview', { headers: headers() });
+      if (!res.ok) {
+        el.innerHTML = '<p>Unable to load account.</p>';
+        return;
+      }
+      const d = await res.json();
+      el.innerHTML = `
+        <div class="row-between" style="margin-bottom:16px;">
+          <div>
+            <h2 style="margin:0;">${d.profile.full_name}</h2>
+            <div style="color:var(--muted);">${d.user.email} · Loyalty Tier: <strong>${d.profile.loyalty_tier.toUpperCase()}</strong></div>
+          </div>
+          <div style="text-align:right;">
+            <div style="font-size:1.2rem;font-weight:800;">$${Number(d.profile.total_spent).toFixed(2)}</div>
+            <div style="font-size:0.8rem;color:var(--muted);">${d.profile.total_orders} orders</div>
+          </div>
+        </div>
+        <h3>Saved Addresses (${d.addresses.length})</h3>
+        <div style="display:grid;gap:8px;margin-bottom:20px;">
+          ${d.addresses.map(a => `<div class="pill">${a.label}: ${a.recipient_name}, ${a.line1}, ${a.city} ${a.postal_code}</div>`).join('') || '<span style="color:var(--muted);">No saved addresses</span>'}
+        </div>
+        <h3>Order History (${d.orders.length})</h3>
+        <div style="display:grid;gap:12px;">
+          ${d.orders.map(o => `
+            <div style="border:1px solid var(--border);border-radius:10px;padding:14px;">
+              <div class="row-between">
+                <strong>${o.order_number}</strong>
+                <div>
+                  <span class="pill ${o.status === 'cancelled' ? 'pill-red' : 'pill-green'}">${o.status}</span>
+                  ${o.status === 'paid' || o.status === 'pending' ? `<button class="btn btn-sm btn-danger" onclick="cancelOrder(${o.id})">Cancel</button>` : ''}
+                </div>
+              </div>
+              <div style="font-size:0.85rem;color:var(--muted);margin:6px 0;">
+                Total: <strong>$${Number(o.total).toFixed(2)}</strong> · ${(o.items || []).map(i => i.quantity + 'x ' + i.product_name).join(', ')}
+              </div>
+            </div>
+          `).join('') || '<p style="color:var(--muted);">No orders yet.</p>'}
+        </div>
+      `;
+    }
+
+    async function cancelOrder(id) {
+      const res = await fetch('/api/v1/orders/' + id + '/cancel', { method: 'POST', headers: headers() });
+      if (!res.ok) return showToast('Could not cancel order');
+      showToast('Order cancelled & inventory restored');
+      loadAccount();
+      loadProducts();
+    }
+
+    function openCart() { document.getElementById('cartDrawer').classList.add('open'); }
+    function closeCart() { document.getElementById('cartDrawer').classList.remove('open'); }
+    function openAuthModal() { document.getElementById('authModal').classList.add('open'); }
+    function closeModal(id) { document.getElementById(id).classList.remove('open'); }
+    function openCheckout() {
+      if (!authToken) { closeCart(); return openAuthModal(); }
+      closeCart();
+      document.getElementById('checkoutModal').classList.add('open');
+    }
+
+    async function submitCheckout() {
+      const idem = 'chk-' + Date.now();
+      const res = await fetch('/api/v1/orders/checkout', {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': idem }),
+        body: JSON.stringify({
+          recipient_name: document.getElementById('shipName').value,
+          line1: document.getElementById('shipLine1').value,
+          city: document.getElementById('shipCity').value,
+          postal_code: document.getElementById('shipPostal').value,
+          card_last4: document.getElementById('shipCard').value
+        })
+      });
+      const d = await res.json();
+      if (!res.ok) return showToast(d.error || 'Checkout failed');
+      closeModal('checkoutModal');
+      showToast('Order ' + d.order.order_number + ' placed!');
+      await loadCart();
+      await loadProducts();
+      switchTab('account');
+    }
+
+    init();
+  </script>
+</body>
+</html>
