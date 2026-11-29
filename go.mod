@@ -2,13 +2,15 @@ module github.com/forgego/ecommerce-example
 
 go 1.26.10
 
-require github.com/forgego/forge v0.0.0-20261128082122-f0d10acacf7a
+require (
+	github.com/forgego/forge v0.0.0-20261128082122-f0d10acacf7a
+	github.com/go-chi/chi/v5 v5.5.0
+)
 
 require (
 	github.com/alexedwards/scs/v2 v2.9.0 // indirect
 	github.com/fsnotify/fsnotify v1.10.1 // indirect
 	github.com/gabriel-vasile/mimetype v1.4.16 // indirect
-	github.com/go-chi/chi/v5 v5.5.0 // indirect
 	github.com/go-chi/cors v1.2.2 // indirect
 	github.com/go-playground/locales v0.14.2 // indirect
 	github.com/go-playground/universal-translator v0.18.2 // indirect
