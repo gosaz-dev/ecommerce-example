@@ -10,12 +10,14 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/forgego/ecommerce-example/app/bootstrap"
 	"github.com/forgego/ecommerce-example/app/catalog"
 	"github.com/forgego/ecommerce-example/app/seeder"
 	"github.com/forgego/forge/config"
 	"github.com/forgego/forge/db"
 	"github.com/forgego/forge/identity"
 	forgelog "github.com/forgego/forge/log"
+	"github.com/forgego/forge/orm"
 )
 
 func setupTestServer(t *testing.T) (*httptest.Server, *db.DB, *identity.IdentitySystem) {
@@ -37,10 +39,10 @@ func setupTestServer(t *testing.T) (*httptest.Server, *db.DB, *identity.Identity
 	settings.Admin.Path = "/admin"
 	logger, _ := forgelog.NewLogger(true)
 
-	migrationsDir := filepath.Join("..", "..", "migrations")
-	srv, err := buildServer(context.Background(), cfg, settings, logger, database, migrationsDir)
+	migrationsRoot := filepath.Join("..", "..", "migrations")
+	srv, err := bootstrap.BuildServer(context.Background(), cfg, settings, logger, database, migrationsRoot)
 	if err != nil {
-		t.Fatalf("buildServer: %v", err)
+		t.Fatalf("bootstrap.BuildServer: %v", err)
 	}
 	idSys, err := identity.SetupIdentitySystem(database, nil)
 	if err != nil {
@@ -138,7 +140,11 @@ func TestEcommerceEndToEnd(t *testing.T) {
 	}
 
 	// 6. Cart -> Coupon (FORGE20) -> Atomic Checkout -> Idempotency Replay -> Cancel & Stock Restore
-	prodQS, _ := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.Sku.Eq("MECH-75-PRO"))
+	prodMgr, err := orm.NewManagerWithDB[catalog.Product]("products", database)
+	if err != nil {
+		t.Fatalf("init product manager: %v", err)
+	}
+	prodQS, _ := prodMgr.Filter(catalog.ProductFieldsInstance.Sku.Eq("MECH-75-PRO"))
 	mech, err := prodQS.Get(context.Background())
 	if err != nil {
 		t.Fatalf("fetch mech product: %v", err)

@@ -8,9 +8,11 @@ import (
 	"github.com/forgego/forge/orm"
 )
 
-// RegisterAdmin registers Order, OrderItem, and Payment with the Forge admin site.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[Order]{
+// RegisterAdmin registers Order, OrderItem, and Payment with the given Forge admin site.
+func RegisterAdmin(site *admin.Site) error {
+	var orderAdmin *admin.Admin[Order]
+	var err error
+	orderAdmin, err = admin.RegisterWithSite(site, &admin.Config[Order]{
 		ListDisplay: []admin.Field{
 			OrderFieldsInstance.Id,
 			OrderFieldsInstance.OrderNumber,
@@ -39,7 +41,7 @@ func RegisterAdmin() error {
 						if o.Status == "cancelled" || o.Status == "refunded" {
 							continue
 						}
-						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+						if err := orderAdmin.Manager().UpdateFields(ctx, o.Id, orm.UpdateMap{
 							"status":     "shipped",
 							"shipped_at": now,
 						}); err != nil {
@@ -55,7 +57,7 @@ func RegisterAdmin() error {
 				Handler: func(ctx context.Context, objs []*Order) error {
 					now := time.Now().UTC()
 					for _, o := range objs {
-						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+						if err := orderAdmin.Manager().UpdateFields(ctx, o.Id, orm.UpdateMap{
 							"status":       "delivered",
 							"delivered_at": now,
 						}); err != nil {
@@ -66,11 +68,12 @@ func RegisterAdmin() error {
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[OrderItem]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[OrderItem]{
 		ListDisplay: []admin.Field{
 			OrderItemFieldsInstance.Id,
 			OrderItemFieldsInstance.OrderId,
@@ -85,7 +88,7 @@ func RegisterAdmin() error {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Payment]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Payment]{
 		ListDisplay: []admin.Field{
 			PaymentFieldsInstance.Id,
 			PaymentFieldsInstance.OrderId,
