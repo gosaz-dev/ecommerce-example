@@ -7,9 +7,11 @@ import (
 	"github.com/forgego/forge/orm"
 )
 
-// RegisterAdmin registers Coupon, Cart, and CartItem with the Forge admin site.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[Coupon]{
+// RegisterAdmin registers Coupon, Cart, and CartItem with the given Forge admin site.
+func RegisterAdmin(site *admin.Site) error {
+	var couponAdmin *admin.Admin[Coupon]
+	var err error
+	couponAdmin, err = admin.RegisterWithSite(site, &admin.Config[Coupon]{
 		ListDisplay: []admin.Field{
 			CouponFieldsInstance.Id,
 			CouponFieldsInstance.Code,
@@ -33,7 +35,7 @@ func RegisterAdmin() error {
 				Label: "Deactivate selected coupons",
 				Handler: func(ctx context.Context, objs []*Coupon) error {
 					for _, c := range objs {
-						if err := CouponObjects.UpdateFields(ctx, c.Id, orm.UpdateMap{"is_active": false}); err != nil {
+						if err := couponAdmin.Manager().UpdateFields(ctx, c.Id, orm.UpdateMap{"is_active": false}); err != nil {
 							return err
 						}
 					}
@@ -41,11 +43,12 @@ func RegisterAdmin() error {
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Cart]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Cart]{
 		ListDisplay: []admin.Field{
 			CartFieldsInstance.Id,
 			CartFieldsInstance.CustomerId,
@@ -61,7 +64,7 @@ func RegisterAdmin() error {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[CartItem]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[CartItem]{
 		ListDisplay: []admin.Field{
 			CartItemFieldsInstance.Id,
 			CartItemFieldsInstance.CartId,

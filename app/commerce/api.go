@@ -32,43 +32,9 @@ import (
 	"github.com/go-chi/chi/v5"
 )
 
-// RegisterAll binds all model managers to database, registers admin models,
-// wires identity & admin auth, and mounts all /api/v1 REST endpoints.
+// RegisterAll wires identity & admin auth and mounts all /api/v1 REST endpoints
+// using managers bound to database.
 func RegisterAll(router *server.Router, database *db.DB, idSys *identity.IdentitySystem, adminSite *admin.Site) error {
-	// Bind every generated Manager to the database.
-	accounts.CustomerProfileObjects.SetDB(database)
-	accounts.AddressObjects.SetDB(database)
-	catalog.CategoryObjects.SetDB(database)
-	catalog.TagObjects.SetDB(database)
-	catalog.ProductTagObjects.SetDB(database)
-	catalog.ProductObjects.SetDB(database)
-	catalog.ProductVariantObjects.SetDB(database)
-	catalog.ProductReviewObjects.SetDB(database)
-	cart.CouponObjects.SetDB(database)
-	cart.CartObjects.SetDB(database)
-	cart.CartItemObjects.SetDB(database)
-	orders.OrderObjects.SetDB(database)
-	orders.OrderItemObjects.SetDB(database)
-	orders.PaymentObjects.SetDB(database)
-	inventory.InventoryLogObjects.SetDB(database)
-
-	// Register admin models (idempotent-safe at startup).
-	if err := accounts.RegisterAdmin(); err != nil {
-		return err
-	}
-	if err := catalog.RegisterAdmin(); err != nil {
-		return err
-	}
-	if err := cart.RegisterAdmin(); err != nil {
-		return err
-	}
-	if err := orders.RegisterAdmin(); err != nil {
-		return err
-	}
-	if err := inventory.RegisterAdmin(); err != nil {
-		return err
-	}
-
 	// Wire Forge Admin authentication to identity.UserRepo so seeded staff users
 	// (e.g. admin@forge-shop.local / manager@forge-shop.local) can sign into /admin.
 	if adminSite != nil && idSys != nil {
@@ -76,10 +42,9 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 		adminSite.SetLoginAuthenticator(&identityAdminAuthenticator{idSys: idSys})
 	}
 
-	svc := &service{
-		db:          database,
-		idSys:       idSys,
-		idempotency: make(map[string]idempotencyEntry),
+	svc, err := newService(database, idSys)
+	if err != nil {
+		return err
 	}
 
 	// Build API authenticators for ViewSets (accepts Bearer <session_key> or Token <session_key>).
@@ -92,18 +57,22 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 
 	// Read-only catalog & inventory ViewSets (demonstrates ViewSet.ReadOnly = true).
 	catVS := catalog.NewCategoryViewSet()
+	catVS.Queryset = svc.categories
 	catVS.ReadOnly = true
 	apiRouter.Register("categories", catVS)
 
 	tagVS := catalog.NewTagViewSet()
+	tagVS.Queryset = svc.tags
 	tagVS.ReadOnly = true
 	apiRouter.Register("tags", tagVS)
 
 	varVS := catalog.NewProductVariantViewSet()
+	varVS.Queryset = svc.productVariants
 	varVS.ReadOnly = true
 	apiRouter.Register("variants", varVS)
 
 	invVS := inventory.NewInventoryLogViewSet()
+	invVS.Queryset = svc.inventoryLogs
 	invVS.ReadOnly = true
 	invVS.Authentication = []authentication.Authentication{tokenAuth}
 	invVS.Permissions = []permissions.Permission{permissions.NewIsAdminUser()}
@@ -111,6 +80,7 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 
 	// Products ViewSet (public read, staff write).
 	prodVS := catalog.NewProductViewSet()
+	prodVS.Queryset = svc.products
 	prodVS.Authentication = []authentication.Authentication{tokenAuth}
 	prodVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticatedOrReadOnly()}
 	prodVS.Filterable = []string{"category_id", "is_featured", "is_active"}
@@ -118,24 +88,28 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 
 	// Reviews ViewSet (public read, authenticated write).
 	revVS := catalog.NewProductReviewViewSet()
+	revVS.Queryset = svc.productReviews
 	revVS.Authentication = []authentication.Authentication{tokenAuth}
 	revVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticatedOrReadOnly()}
 	apiRouter.Register("reviews", revVS)
 
 	// Coupons ViewSet (admin only).
 	couponVS := cart.NewCouponViewSet()
+	couponVS.Queryset = svc.coupons
 	couponVS.Authentication = []authentication.Authentication{tokenAuth}
 	couponVS.Permissions = []permissions.Permission{permissions.NewIsAdminUser()}
 	apiRouter.Register("coupons", couponVS)
 
 	// Orders ViewSet (authenticated).
 	orderVS := orders.NewOrderViewSet()
+	orderVS.Queryset = svc.orders
 	orderVS.Authentication = []authentication.Authentication{tokenAuth}
 	orderVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticated()}
 	apiRouter.Register("orders", orderVS)
 
 	// Addresses ViewSet (authenticated).
 	addrVS := accounts.NewAddressViewSet()
+	addrVS.Queryset = svc.addresses
 	addrVS.Authentication = []authentication.Authentication{tokenAuth}
 	addrVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticated()}
 	apiRouter.Register("addresses", addrVS)
@@ -201,6 +175,105 @@ type service struct {
 	idSys       *identity.IdentitySystem
 	idemMu      sync.Mutex
 	idempotency map[string]idempotencyEntry
+
+	customerProfiles *orm.Manager[accounts.CustomerProfile]
+	addresses        *orm.Manager[accounts.Address]
+	categories       *orm.Manager[catalog.Category]
+	tags             *orm.Manager[catalog.Tag]
+	productTags      *orm.Manager[catalog.ProductTag]
+	products         *orm.Manager[catalog.Product]
+	productVariants  *orm.Manager[catalog.ProductVariant]
+	productReviews   *orm.Manager[catalog.ProductReview]
+	coupons          *orm.Manager[cart.Coupon]
+	carts            *orm.Manager[cart.Cart]
+	cartItems        *orm.Manager[cart.CartItem]
+	orders           *orm.Manager[orders.Order]
+	orderItems       *orm.Manager[orders.OrderItem]
+	payments         *orm.Manager[orders.Payment]
+	inventoryLogs    *orm.Manager[inventory.InventoryLog]
+}
+
+func newService(database *db.DB, idSys *identity.IdentitySystem) (*service, error) {
+	customerProfiles, err := orm.NewManagerWithDB[accounts.CustomerProfile]("customer_profiles", database)
+	if err != nil {
+		return nil, err
+	}
+	addresses, err := orm.NewManagerWithDB[accounts.Address]("addresses", database)
+	if err != nil {
+		return nil, err
+	}
+	categories, err := orm.NewManagerWithDB[catalog.Category]("categories", database)
+	if err != nil {
+		return nil, err
+	}
+	tags, err := orm.NewManagerWithDB[catalog.Tag]("tags", database)
+	if err != nil {
+		return nil, err
+	}
+	productTags, err := orm.NewManagerWithDB[catalog.ProductTag]("product_tags", database)
+	if err != nil {
+		return nil, err
+	}
+	products, err := orm.NewManagerWithDB[catalog.Product]("products", database)
+	if err != nil {
+		return nil, err
+	}
+	productVariants, err := orm.NewManagerWithDB[catalog.ProductVariant]("product_variants", database)
+	if err != nil {
+		return nil, err
+	}
+	productReviews, err := orm.NewManagerWithDB[catalog.ProductReview]("product_reviews", database)
+	if err != nil {
+		return nil, err
+	}
+	coupons, err := orm.NewManagerWithDB[cart.Coupon]("coupons", database)
+	if err != nil {
+		return nil, err
+	}
+	carts, err := orm.NewManagerWithDB[cart.Cart]("carts", database)
+	if err != nil {
+		return nil, err
+	}
+	cartItems, err := orm.NewManagerWithDB[cart.CartItem]("cart_items", database)
+	if err != nil {
+		return nil, err
+	}
+	ordersMgr, err := orm.NewManagerWithDB[orders.Order]("orders", database)
+	if err != nil {
+		return nil, err
+	}
+	orderItems, err := orm.NewManagerWithDB[orders.OrderItem]("order_items", database)
+	if err != nil {
+		return nil, err
+	}
+	payments, err := orm.NewManagerWithDB[orders.Payment]("payments", database)
+	if err != nil {
+		return nil, err
+	}
+	inventoryLogs, err := orm.NewManagerWithDB[inventory.InventoryLog]("inventory_logs", database)
+	if err != nil {
+		return nil, err
+	}
+	return &service{
+		db:               database,
+		idSys:            idSys,
+		idempotency:      make(map[string]idempotencyEntry),
+		customerProfiles: customerProfiles,
+		addresses:        addresses,
+		categories:       categories,
+		tags:             tags,
+		productTags:      productTags,
+		products:         products,
+		productVariants:  productVariants,
+		productReviews:   productReviews,
+		coupons:          coupons,
+		carts:            carts,
+		cartItems:        cartItems,
+		orders:           ordersMgr,
+		orderItems:       orderItems,
+		payments:         payments,
+		inventoryLogs:    inventoryLogs,
+	}, nil
 }
 
 func (s *service) resolveUserFromToken(ctx context.Context, token string) (*identitymodels.User, error) {
@@ -241,7 +314,7 @@ func (s *service) currentUser(r *http.Request) *identitymodels.User {
 }
 
 func (s *service) ensureCustomerProfile(ctx context.Context, u *identitymodels.User) (*accounts.CustomerProfile, error) {
-	qs, err := accounts.CustomerProfileObjects.Filter(accounts.CustomerProfileFieldsInstance.UserId.Eq(u.ID))
+	qs, err := s.customerProfiles.Filter(accounts.CustomerProfileFieldsInstance.UserId.Eq(u.ID))
 	if err != nil {
 		return nil, err
 	}
@@ -260,7 +333,7 @@ func (s *service) ensureCustomerProfile(ctx context.Context, u *identitymodels.U
 			DefaultCurrency: "USD",
 		},
 	}
-	if err := accounts.CustomerProfileObjects.Create(ctx, p); err != nil {
+	if err := s.customerProfiles.Create(ctx, p); err != nil {
 		return nil, err
 	}
 	return p, nil
@@ -282,7 +355,7 @@ func (s *service) handleCatalogSearch(w http.ResponseWriter, r *http.Request) {
 	sec.AllowedLookups["is_active"] = []string{"exact"}
 	sec.AllowedLookups["stock_quantity"] = []string{"gt", "gte"}
 
-	baseQS, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true))
+	baseQS, err := s.products.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -335,7 +408,7 @@ func (s *service) handleCatalogSearch(w http.ResponseWriter, r *http.Request) {
 	if tagIDStr := r.URL.Query().Get("tag_id"); tagIDStr != "" {
 		tagID, _ := strconv.ParseInt(tagIDStr, 10, 64)
 		if tagID > 0 {
-			ptQS, _ := catalog.ProductTagObjects.Filter(catalog.ProductTagFieldsInstance.TagId.Eq(tagID))
+			ptQS, _ := s.productTags.Filter(catalog.ProductTagFieldsInstance.TagId.Eq(tagID))
 			links, _ := ptQS.All(ctx)
 			allowed := make(map[int64]bool, len(links))
 			for _, l := range links {
@@ -359,7 +432,7 @@ func (s *service) handleCatalogSearch(w http.ResponseWriter, r *http.Request) {
 
 func (s *service) handleCatalogStats(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	activeQS, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true))
+	activeQS, err := s.products.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -383,7 +456,7 @@ func (s *service) handleCatalogStats(w http.ResponseWriter, r *http.Request) {
 	if len(prods) > 0 {
 		avgPrice = round2(priceSum / float64(len(prods)))
 	}
-	catsCount, _ := catalog.CategoryObjects.QuerySet().Count(ctx)
+	catsCount, _ := s.categories.QuerySet().Count(ctx)
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"active_products": agg["count"],
 		"average_price":   avgPrice,
@@ -401,7 +474,7 @@ func (s *service) handleProductDetail(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, "invalid product id")
 		return
 	}
-	pQS, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.Id.Eq(id))
+	pQS, err := s.products.Filter(catalog.ProductFieldsInstance.Id.Eq(id))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -412,19 +485,19 @@ func (s *service) handleProductDetail(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var cat *catalog.Category
-	if cQS, err := catalog.CategoryObjects.Filter(catalog.CategoryFieldsInstance.Id.Eq(p.CategoryId)); err == nil {
+	if cQS, err := s.categories.Filter(catalog.CategoryFieldsInstance.Id.Eq(p.CategoryId)); err == nil {
 		cat, _ = cQS.Get(ctx)
 	}
-	vQS, _ := catalog.ProductVariantObjects.Filter(catalog.ProductVariantFieldsInstance.ProductId.Eq(p.Id))
+	vQS, _ := s.productVariants.Filter(catalog.ProductVariantFieldsInstance.ProductId.Eq(p.Id))
 	variants, _ := vQS.OrderBy(catalog.ProductVariantFieldsInstance.IsDefault.Desc(), catalog.ProductVariantFieldsInstance.Id.Asc()).All(ctx)
 
-	rQS, _ := catalog.ProductReviewObjects.Filter(orm.And(
+	rQS, _ := s.productReviews.Filter(orm.And(
 		catalog.ProductReviewFieldsInstance.ProductId.Eq(p.Id),
 		catalog.ProductReviewFieldsInstance.Status.Eq("approved"),
 	))
 	reviews, _ := rQS.OrderBy(catalog.ProductReviewFieldsInstance.CreatedAt.Desc()).All(ctx)
 
-	ptQS, _ := catalog.ProductTagObjects.Filter(catalog.ProductTagFieldsInstance.ProductId.Eq(p.Id))
+	ptQS, _ := s.productTags.Filter(catalog.ProductTagFieldsInstance.ProductId.Eq(p.Id))
 	ptLinks, _ := ptQS.All(ctx)
 	var tags []*catalog.Tag
 	if len(ptLinks) > 0 {
@@ -432,7 +505,7 @@ func (s *service) handleProductDetail(w http.ResponseWriter, r *http.Request) {
 		for _, l := range ptLinks {
 			tagIDs = append(tagIDs, l.TagId)
 		}
-		if tQS, err := catalog.TagObjects.Filter(catalog.TagFieldsInstance.Id.In(tagIDs...)); err == nil {
+		if tQS, err := s.tags.Filter(catalog.TagFieldsInstance.Id.In(tagIDs...)); err == nil {
 			tags, _ = tQS.All(ctx)
 		}
 	}
@@ -453,7 +526,7 @@ func (s *service) getOrCreateActiveCart(ctx context.Context, r *http.Request) (*
 		if err != nil {
 			return nil, err
 		}
-		qs, err := cart.CartObjects.Filter(orm.And(
+		qs, err := s.carts.Filter(orm.And(
 			cart.CartFieldsInstance.CustomerId.Eq(prof.Id),
 			cart.CartFieldsInstance.Status.Eq("active"),
 		))
@@ -468,7 +541,7 @@ func (s *service) getOrCreateActiveCart(ctx context.Context, r *http.Request) (*
 				Status:     "active",
 			},
 		}
-		if err := cart.CartObjects.Create(ctx, c); err != nil {
+		if err := s.carts.Create(ctx, c); err != nil {
 			return nil, err
 		}
 		return c, nil
@@ -478,7 +551,7 @@ func (s *service) getOrCreateActiveCart(ctx context.Context, r *http.Request) (*
 	if sessionTok == "" {
 		sessionTok = "guest-default"
 	}
-	qs, err := cart.CartObjects.Filter(orm.And(
+	qs, err := s.carts.Filter(orm.And(
 		cart.CartFieldsInstance.SessionToken.Eq(sessionTok),
 		cart.CartFieldsInstance.Status.Eq("active"),
 	))
@@ -493,14 +566,14 @@ func (s *service) getOrCreateActiveCart(ctx context.Context, r *http.Request) (*
 			Status:       "active",
 		},
 	}
-	if err := cart.CartObjects.Create(ctx, c); err != nil {
+	if err := s.carts.Create(ctx, c); err != nil {
 		return nil, err
 	}
 	return c, nil
 }
 
 func (s *service) recalculateCart(ctx context.Context, c *cart.Cart) (*cart.Cart, []*cart.CartItem, error) {
-	itemsQS, err := cart.CartItemObjects.Filter(cart.CartItemFieldsInstance.CartId.Eq(c.Id))
+	itemsQS, err := s.cartItems.Filter(cart.CartItemFieldsInstance.CartId.Eq(c.Id))
 	if err != nil {
 		return nil, nil, err
 	}
@@ -521,7 +594,7 @@ func (s *service) recalculateCart(ctx context.Context, c *cart.Cart) (*cart.Cart
 	}
 
 	if c.CouponId > 0 {
-		if cQS, err := cart.CouponObjects.Filter(cart.CouponFieldsInstance.Id.Eq(c.CouponId)); err == nil {
+		if cQS, err := s.coupons.Filter(cart.CouponFieldsInstance.Id.Eq(c.CouponId)); err == nil {
 			if coup, err := cQS.Get(ctx); err == nil && coup != nil && isCouponValid(coup, subtotal) == nil {
 				switch coup.DiscountType {
 				case "percentage":
@@ -548,7 +621,7 @@ func (s *service) recalculateCart(ctx context.Context, c *cart.Cart) (*cart.Cart
 	tax := round2(taxable * 0.08)
 	total := round2(taxable + tax + shipping)
 
-	_ = cart.CartObjects.UpdateFields(ctx, c.Id, orm.UpdateMap{
+	_ = s.carts.UpdateFields(ctx, c.Id, orm.UpdateMap{
 		"subtotal":        round2(subtotal),
 		"discount_amount": round2(discount),
 		"tax_amount":      tax,
@@ -589,7 +662,7 @@ func (s *service) buildCartPayload(ctx context.Context, c *cart.Cart, items []*c
 	out := make([]enrichedItem, 0, len(items))
 	for _, it := range items {
 		ei := enrichedItem{CartItem: it}
-		if pQS, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.Id.Eq(it.ProductId)); err == nil {
+		if pQS, err := s.products.Filter(catalog.ProductFieldsInstance.Id.Eq(it.ProductId)); err == nil {
 			if p, err := pQS.Get(ctx); err == nil && p != nil {
 				ei.ProductName = p.Name
 				ei.ImageURL = p.ImageUrl
@@ -597,7 +670,7 @@ func (s *service) buildCartPayload(ctx context.Context, c *cart.Cart, items []*c
 			}
 		}
 		if it.VariantId > 0 {
-			if vQS, err := catalog.ProductVariantObjects.Filter(catalog.ProductVariantFieldsInstance.Id.Eq(it.VariantId)); err == nil {
+			if vQS, err := s.productVariants.Filter(catalog.ProductVariantFieldsInstance.Id.Eq(it.VariantId)); err == nil {
 				if v, err := vQS.Get(ctx); err == nil && v != nil {
 					ei.VariantName = v.Name
 					ei.SKU = v.Sku
@@ -608,7 +681,7 @@ func (s *service) buildCartPayload(ctx context.Context, c *cart.Cart, items []*c
 	}
 	var couponCode string
 	if c.CouponId > 0 {
-		if cQS, err := cart.CouponObjects.Filter(cart.CouponFieldsInstance.Id.Eq(c.CouponId)); err == nil {
+		if cQS, err := s.coupons.Filter(cart.CouponFieldsInstance.Id.Eq(c.CouponId)); err == nil {
 			if coup, err := cQS.Get(ctx); err == nil && coup != nil {
 				couponCode = coup.Code
 			}
@@ -636,7 +709,7 @@ func (s *service) handleAddCartItem(w http.ResponseWriter, r *http.Request) {
 		req.Quantity = 1
 	}
 
-	pQS, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.Id.Eq(req.ProductID))
+	pQS, err := s.products.Filter(catalog.ProductFieldsInstance.Id.Eq(req.ProductID))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
@@ -650,7 +723,7 @@ func (s *service) handleAddCartItem(w http.ResponseWriter, r *http.Request) {
 	unitPrice := prod.Price
 	availStock := prod.StockQuantity
 	if req.VariantID > 0 {
-		vQS, err := catalog.ProductVariantObjects.Filter(orm.And(
+		vQS, err := s.productVariants.Filter(orm.And(
 			catalog.ProductVariantFieldsInstance.Id.Eq(req.VariantID),
 			catalog.ProductVariantFieldsInstance.ProductId.Eq(prod.Id),
 		))
@@ -675,7 +748,7 @@ func (s *service) handleAddCartItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	existingQS, err := cart.CartItemObjects.Filter(orm.And(
+	existingQS, err := s.cartItems.Filter(orm.And(
 		cart.CartItemFieldsInstance.CartId.Eq(c.Id),
 		cart.CartItemFieldsInstance.ProductId.Eq(req.ProductID),
 		cart.CartItemFieldsInstance.VariantId.Eq(req.VariantID),
@@ -692,7 +765,7 @@ func (s *service) handleAddCartItem(w http.ResponseWriter, r *http.Request) {
 		}
 		existing.Quantity = newQty
 		existing.UnitPrice = unitPrice
-		if err := cart.CartItemObjects.Update(ctx, existing); err != nil {
+		if err := s.cartItems.Update(ctx, existing); err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -710,7 +783,7 @@ func (s *service) handleAddCartItem(w http.ResponseWriter, r *http.Request) {
 				UnitPrice: unitPrice,
 			},
 		}
-		if err := cart.CartItemObjects.Create(ctx, ci); err != nil {
+		if err := s.cartItems.Create(ctx, ci); err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -743,7 +816,7 @@ func (s *service) handleUpdateCartItem(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	itQS, err := cart.CartItemObjects.Filter(orm.And(
+	itQS, err := s.cartItems.Filter(orm.And(
 		cart.CartItemFieldsInstance.Id.Eq(id),
 		cart.CartItemFieldsInstance.CartId.Eq(c.Id),
 	))
@@ -757,10 +830,10 @@ func (s *service) handleUpdateCartItem(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if req.Quantity <= 0 {
-		_ = cart.CartItemObjects.Delete(ctx, it)
+		_ = s.cartItems.Delete(ctx, it)
 	} else {
 		it.Quantity = req.Quantity
-		if err := cart.CartItemObjects.Update(ctx, it); err != nil {
+		if err := s.cartItems.Update(ctx, it); err != nil {
 			writeErr(w, http.StatusBadRequest, err.Error())
 			return
 		}
@@ -785,12 +858,12 @@ func (s *service) handleDeleteCartItem(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	itQS, _ := cart.CartItemObjects.Filter(orm.And(
+	itQS, _ := s.cartItems.Filter(orm.And(
 		cart.CartItemFieldsInstance.Id.Eq(id),
 		cart.CartItemFieldsInstance.CartId.Eq(c.Id),
 	))
 	if it, err := itQS.Get(ctx); err == nil && it != nil {
-		_ = cart.CartItemObjects.Delete(ctx, it)
+		_ = s.cartItems.Delete(ctx, it)
 	}
 	c, items, err := s.recalculateCart(ctx, c)
 	if err != nil {
@@ -820,7 +893,7 @@ func (s *service) handleApplyCoupon(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	coupQS, _ := cart.CouponObjects.Filter(cart.CouponFieldsInstance.Code.Eq(code))
+	coupQS, _ := s.coupons.Filter(cart.CouponFieldsInstance.Code.Eq(code))
 	coup, err := coupQS.Get(ctx)
 	if err != nil || coup == nil {
 		writeErr(w, http.StatusNotFound, "coupon code not found")
@@ -830,7 +903,7 @@ func (s *service) handleApplyCoupon(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
-	_ = cart.CartObjects.UpdateFields(ctx, c.Id, orm.UpdateMap{"coupon_id": coup.Id})
+	_ = s.carts.UpdateFields(ctx, c.Id, orm.UpdateMap{"coupon_id": coup.Id})
 	c.CouponId = coup.Id
 	c, items, err := s.recalculateCart(ctx, c)
 	if err != nil {
@@ -847,7 +920,7 @@ func (s *service) handleRemoveCoupon(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	_ = cart.CartObjects.UpdateFields(ctx, c.Id, orm.UpdateMap{"coupon_id": nil})
+	_ = s.carts.UpdateFields(ctx, c.Id, orm.UpdateMap{"coupon_id": nil})
 	c.CouponId = 0
 	c, items, err := s.recalculateCart(ctx, c)
 	if err != nil {
@@ -868,7 +941,7 @@ func (s *service) handleValidateCoupon(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.ToUpper(strings.TrimSpace(req.Code))
-	coupQS, _ := cart.CouponObjects.Filter(cart.CouponFieldsInstance.Code.Eq(code))
+	coupQS, _ := s.coupons.Filter(cart.CouponFieldsInstance.Code.Eq(code))
 	coup, err := coupQS.Get(ctx)
 	if err != nil || coup == nil {
 		writeErr(w, http.StatusNotFound, "coupon not found")
@@ -978,7 +1051,7 @@ func (s *service) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		}
 		activeCart = c
 		couponID = c.CouponId
-		cItemsQS, _ := cart.CartItemObjects.Filter(cart.CartItemFieldsInstance.CartId.Eq(c.Id))
+		cItemsQS, _ := s.cartItems.Filter(cart.CartItemFieldsInstance.CartId.Eq(c.Id))
 		cItems, _ := cItemsQS.All(ctx)
 		for _, ci := range cItems {
 			lines = append(lines, lineSpec{ProductID: ci.ProductId, VariantID: ci.VariantId, Quantity: ci.Quantity})
@@ -991,7 +1064,7 @@ func (s *service) handleCheckout(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if req.CouponCode != "" {
-		cQS, _ := cart.CouponObjects.Filter(cart.CouponFieldsInstance.Code.Eq(strings.ToUpper(strings.TrimSpace(req.CouponCode))))
+		cQS, _ := s.coupons.Filter(cart.CouponFieldsInstance.Code.Eq(strings.ToUpper(strings.TrimSpace(req.CouponCode))))
 		if coup, err := cQS.Get(ctx); err == nil && coup != nil {
 			couponID = coup.Id
 		}
@@ -1015,15 +1088,15 @@ func (s *service) handleCheckout(w http.ResponseWriter, r *http.Request) {
 			return err
 		}
 
-		prodMgr := catalog.ProductObjects.WithTx(tx)
-		varMgr := catalog.ProductVariantObjects.WithTx(tx)
-		invMgr := inventory.InventoryLogObjects.WithTx(tx)
-		orderMgr := orders.OrderObjects.WithTx(tx)
-		itemMgr := orders.OrderItemObjects.WithTx(tx)
-		payMgr := orders.PaymentObjects.WithTx(tx)
-		coupMgr := cart.CouponObjects.WithTx(tx)
-		profMgr := accounts.CustomerProfileObjects.WithTx(tx)
-		cartMgr := cart.CartObjects.WithTx(tx)
+		prodMgr := s.products.WithTx(tx)
+		varMgr := s.productVariants.WithTx(tx)
+		invMgr := s.inventoryLogs.WithTx(tx)
+		orderMgr := s.orders.WithTx(tx)
+		itemMgr := s.orderItems.WithTx(tx)
+		payMgr := s.payments.WithTx(tx)
+		coupMgr := s.coupons.WithTx(tx)
+		profMgr := s.customerProfiles.WithTx(tx)
+		cartMgr := s.carts.WithTx(tx)
 
 		var subtotal float64
 		pendingItems := make([]*orders.OrderItem, 0, len(lines))
@@ -1216,7 +1289,7 @@ func (s *service) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	dashboard.Refresh(ctx)
+	dashboard.RefreshWithDB(ctx, s.db)
 
 	respBytes, _ := json.Marshal(map[string]interface{}{
 		"order": createdOrder,
@@ -1251,7 +1324,7 @@ func (s *service) handleCancelOrder(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	oQS, _ := orders.OrderObjects.Filter(orders.OrderFieldsInstance.Id.Eq(id))
+	oQS, _ := s.orders.Filter(orders.OrderFieldsInstance.Id.Eq(id))
 	ord, err := oQS.Get(ctx)
 	if err != nil || ord == nil {
 		writeErr(w, http.StatusNotFound, "order not found")
@@ -1267,11 +1340,11 @@ func (s *service) handleCancelOrder(w http.ResponseWriter, r *http.Request) {
 	}
 
 	err = s.db.WithTx(ctx, func(tx *db.Tx) error {
-		itemMgr := orders.OrderItemObjects.WithTx(tx)
-		prodMgr := catalog.ProductObjects.WithTx(tx)
-		varMgr := catalog.ProductVariantObjects.WithTx(tx)
-		invMgr := inventory.InventoryLogObjects.WithTx(tx)
-		orderMgr := orders.OrderObjects.WithTx(tx)
+		itemMgr := s.orderItems.WithTx(tx)
+		prodMgr := s.products.WithTx(tx)
+		varMgr := s.productVariants.WithTx(tx)
+		invMgr := s.inventoryLogs.WithTx(tx)
+		orderMgr := s.orders.WithTx(tx)
 
 		oiQS, _ := itemMgr.Filter(orders.OrderItemFieldsInstance.OrderId.Eq(ord.Id))
 		items, _ := oiQS.All(ctx)
@@ -1312,13 +1385,13 @@ func (s *service) handleCancelOrder(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	dashboard.Refresh(ctx)
+	dashboard.RefreshWithDB(ctx, s.db)
 	writeJSON(w, http.StatusOK, map[string]interface{}{"status": "cancelled", "order_id": ord.Id})
 }
 
 func (s *service) handleOrdersSummary(w http.ResponseWriter, r *http.Request) {
 	ctx := r.Context()
-	qs := orders.OrderObjects.Exclude(orders.OrderFieldsInstance.Status.Eq("cancelled"))
+	qs := s.orders.Exclude(orders.OrderFieldsInstance.Status.Eq("cancelled"))
 	agg, err := orm.AggregateValues(ctx, qs, orm.Count("id"))
 	if err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
@@ -1366,13 +1439,13 @@ func (s *service) handleSubmitReview(w http.ResponseWriter, r *http.Request) {
 	// Check if customer has purchased this product.
 	var verified bool
 	var matchedOrderID int64
-	if oQS, err := orders.OrderObjects.Filter(orders.OrderFieldsInstance.CustomerId.Eq(prof.Id)); err == nil {
+	if oQS, err := s.orders.Filter(orders.OrderFieldsInstance.CustomerId.Eq(prof.Id)); err == nil {
 		custOrders, _ := oQS.All(ctx)
 		for _, o := range custOrders {
 			if o.Status == "cancelled" {
 				continue
 			}
-			if oiQS, err := orders.OrderItemObjects.Filter(orm.And(
+			if oiQS, err := s.orderItems.Filter(orm.And(
 				orders.OrderItemFieldsInstance.OrderId.Eq(o.Id),
 				orders.OrderItemFieldsInstance.ProductId.Eq(req.ProductID),
 			)); err == nil {
@@ -1397,7 +1470,7 @@ func (s *service) handleSubmitReview(w http.ResponseWriter, r *http.Request) {
 			Status:             "approved",
 		},
 	}
-	if err := catalog.ProductReviewObjects.Create(ctx, rev); err != nil {
+	if err := s.productReviews.Create(catalog.WithDB(ctx, s.db), rev); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -1416,10 +1489,10 @@ func (s *service) handleAccountOverview(w http.ResponseWriter, r *http.Request) 
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	addrQS, _ := accounts.AddressObjects.Filter(accounts.AddressFieldsInstance.CustomerId.Eq(prof.Id))
+	addrQS, _ := s.addresses.Filter(accounts.AddressFieldsInstance.CustomerId.Eq(prof.Id))
 	addrs, _ := addrQS.All(ctx)
 
-	ordQS, _ := orders.OrderObjects.Filter(orders.OrderFieldsInstance.CustomerId.Eq(prof.Id))
+	ordQS, _ := s.orders.Filter(orders.OrderFieldsInstance.CustomerId.Eq(prof.Id))
 	ordList, _ := ordQS.OrderBy(orders.OrderFieldsInstance.CreatedAt.Desc()).All(ctx)
 
 	type orderWithItems struct {
@@ -1428,7 +1501,7 @@ func (s *service) handleAccountOverview(w http.ResponseWriter, r *http.Request) 
 	}
 	enrichedOrders := make([]orderWithItems, 0, len(ordList))
 	for _, o := range ordList {
-		oiQS, _ := orders.OrderItemObjects.Filter(orders.OrderItemFieldsInstance.OrderId.Eq(o.Id))
+		oiQS, _ := s.orderItems.Filter(orders.OrderItemFieldsInstance.OrderId.Eq(o.Id))
 		items, _ := oiQS.All(ctx)
 		enrichedOrders = append(enrichedOrders, orderWithItems{Order: o, Items: items})
 	}
@@ -1488,7 +1561,7 @@ func (s *service) handleCreateAddress(w http.ResponseWriter, r *http.Request) {
 			CountryCode:   req.CountryCode,
 		},
 	}
-	if err := accounts.AddressObjects.Create(ctx, addr); err != nil {
+	if err := s.addresses.Create(ctx, addr); err != nil {
 		writeErr(w, http.StatusBadRequest, err.Error())
 		return
 	}
@@ -1512,7 +1585,7 @@ func (s *service) handleDeleteAddress(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}
-	qs, _ := accounts.AddressObjects.Filter(orm.And(
+	qs, _ := s.addresses.Filter(orm.And(
 		accounts.AddressFieldsInstance.Id.Eq(id),
 		accounts.AddressFieldsInstance.CustomerId.Eq(prof.Id),
 	))
@@ -1521,7 +1594,7 @@ func (s *service) handleDeleteAddress(w http.ResponseWriter, r *http.Request) {
 		writeErr(w, http.StatusNotFound, "address not found")
 		return
 	}
-	if err := accounts.AddressObjects.Delete(ctx, addr); err != nil {
+	if err := s.addresses.Delete(ctx, addr); err != nil {
 		writeErr(w, http.StatusInternalServerError, err.Error())
 		return
 	}

@@ -7,9 +7,11 @@ import (
 	"github.com/forgego/forge/orm"
 )
 
-// RegisterAdmin registers CustomerProfile and Address with the Forge admin site.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[CustomerProfile]{
+// RegisterAdmin registers CustomerProfile and Address with the given Forge admin site.
+func RegisterAdmin(site *admin.Site) error {
+	var profileAdmin *admin.Admin[CustomerProfile]
+	var err error
+	profileAdmin, err = admin.RegisterWithSite(site, &admin.Config[CustomerProfile]{
 		ListDisplay: []admin.Field{
 			CustomerProfileFieldsInstance.Id,
 			CustomerProfileFieldsInstance.FullName,
@@ -43,7 +45,7 @@ func RegisterAdmin() error {
 				Label: "Upgrade to VIP tier",
 				Handler: func(ctx context.Context, objs []*CustomerProfile) error {
 					for _, p := range objs {
-						if err := CustomerProfileObjects.UpdateFields(ctx, p.Id, orm.UpdateMap{"loyalty_tier": "vip"}); err != nil {
+						if err := profileAdmin.Manager().UpdateFields(ctx, p.Id, orm.UpdateMap{"loyalty_tier": "vip"}); err != nil {
 							return err
 						}
 					}
@@ -51,11 +53,12 @@ func RegisterAdmin() error {
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Address]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Address]{
 		ListDisplay: []admin.Field{
 			AddressFieldsInstance.Id,
 			AddressFieldsInstance.CustomerId,

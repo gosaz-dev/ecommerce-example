@@ -7,8 +7,8 @@ import (
 )
 
 // RegisterAdmin registers InventoryLog as an immutable audit trail in admin.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[InventoryLog]{
+func RegisterAdmin(site *admin.Site) error {
+	if _, err := admin.RegisterWithSite(site, &admin.Config[InventoryLog]{
 		ListDisplay: []admin.Field{
 			InventoryLogFieldsInstance.Id,
 			InventoryLogFieldsInstance.ProductId,

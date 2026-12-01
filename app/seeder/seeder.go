@@ -14,12 +14,68 @@ import (
 	"github.com/forgego/forge/db"
 	"github.com/forgego/forge/identity"
 	identitymodels "github.com/forgego/forge/identity/models"
+	"github.com/forgego/forge/orm"
 )
 
 // SeedIfEmpty populates realistic demo users, catalog items, coupons, orders,
 // and reviews when the database has no products yet. It is safe to call on startup.
 func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentitySystem) error {
-	count, err := catalog.ProductObjects.QuerySet().Count(ctx)
+	ctx = catalog.WithDB(ctx, database)
+
+	profileMgr, err := orm.NewManagerWithDB[accounts.CustomerProfile]("customer_profiles", database)
+	if err != nil {
+		return fmt.Errorf("init customer profile manager: %w", err)
+	}
+	addressMgr, err := orm.NewManagerWithDB[accounts.Address]("addresses", database)
+	if err != nil {
+		return fmt.Errorf("init address manager: %w", err)
+	}
+	categoryMgr, err := orm.NewManagerWithDB[catalog.Category]("categories", database)
+	if err != nil {
+		return fmt.Errorf("init category manager: %w", err)
+	}
+	tagMgr, err := orm.NewManagerWithDB[catalog.Tag]("tags", database)
+	if err != nil {
+		return fmt.Errorf("init tag manager: %w", err)
+	}
+	productTagMgr, err := orm.NewManagerWithDB[catalog.ProductTag]("product_tags", database)
+	if err != nil {
+		return fmt.Errorf("init product tag manager: %w", err)
+	}
+	productMgr, err := orm.NewManagerWithDB[catalog.Product]("products", database)
+	if err != nil {
+		return fmt.Errorf("init product manager: %w", err)
+	}
+	variantMgr, err := orm.NewManagerWithDB[catalog.ProductVariant]("product_variants", database)
+	if err != nil {
+		return fmt.Errorf("init product variant manager: %w", err)
+	}
+	reviewMgr, err := orm.NewManagerWithDB[catalog.ProductReview]("product_reviews", database)
+	if err != nil {
+		return fmt.Errorf("init product review manager: %w", err)
+	}
+	couponMgr, err := orm.NewManagerWithDB[cart.Coupon]("coupons", database)
+	if err != nil {
+		return fmt.Errorf("init coupon manager: %w", err)
+	}
+	orderMgr, err := orm.NewManagerWithDB[orders.Order]("orders", database)
+	if err != nil {
+		return fmt.Errorf("init order manager: %w", err)
+	}
+	orderItemMgr, err := orm.NewManagerWithDB[orders.OrderItem]("order_items", database)
+	if err != nil {
+		return fmt.Errorf("init order item manager: %w", err)
+	}
+	paymentMgr, err := orm.NewManagerWithDB[orders.Payment]("payments", database)
+	if err != nil {
+		return fmt.Errorf("init payment manager: %w", err)
+	}
+	invLogMgr, err := orm.NewManagerWithDB[inventory.InventoryLog]("inventory_logs", database)
+	if err != nil {
+		return fmt.Errorf("init inventory log manager: %w", err)
+	}
+
+	count, err := productMgr.QuerySet().Count(ctx)
 	if err != nil {
 		return fmt.Errorf("count products: %w", err)
 	}
@@ -56,7 +112,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			AcceptsMarketing: true,
 		},
 	}
-	if err := accounts.CustomerProfileObjects.Create(ctx, aliceProfile); err != nil {
+	if err := profileMgr.Create(ctx, aliceProfile); err != nil {
 		return fmt.Errorf("seed alice profile: %w", err)
 	}
 
@@ -70,7 +126,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			AcceptsMarketing: false,
 		},
 	}
-	if err := accounts.CustomerProfileObjects.Create(ctx, bobProfile); err != nil {
+	if err := profileMgr.Create(ctx, bobProfile); err != nil {
 		return fmt.Errorf("seed bob profile: %w", err)
 	}
 
@@ -89,10 +145,10 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			IsDefaultBilling:  true,
 		},
 	}
-	if err := accounts.AddressObjects.Create(ctx, aliceHome); err != nil {
+	if err := addressMgr.Create(ctx, aliceHome); err != nil {
 		return err
 	}
-	if err := accounts.AddressObjects.Create(ctx, &accounts.Address{
+	if err := addressMgr.Create(ctx, &accounts.Address{
 		AddressGenerated: accounts.AddressGenerated{
 			CustomerId:    bobProfile.Id,
 			Label:         "Office",
@@ -130,7 +186,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 				IsActive:    true,
 			},
 		}
-		if err := catalog.CategoryObjects.Create(ctx, c); err != nil {
+		if err := categoryMgr.Create(ctx, c); err != nil {
 			return fmt.Errorf("seed category %s: %w", cs.Name, err)
 		}
 		cats = append(cats, c)
@@ -154,7 +210,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 				Color: ts.Color,
 			},
 		}
-		if err := catalog.TagObjects.Create(ctx, t); err != nil {
+		if err := tagMgr.Create(ctx, t); err != nil {
 			return fmt.Errorf("seed tag %s: %w", ts.Name, err)
 		}
 		tags = append(tags, t)
@@ -288,13 +344,13 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 				IsFeatured:       ps.Featured,
 			},
 		}
-		if err := catalog.ProductObjects.Create(ctx, p); err != nil {
+		if err := productMgr.Create(ctx, p); err != nil {
 			return fmt.Errorf("seed product %s: %w", ps.Name, err)
 		}
 		createdProducts = append(createdProducts, p)
 
 		for _, ti := range ps.TagIdxs {
-			_ = catalog.ProductTagObjects.Create(ctx, &catalog.ProductTag{
+			_ = productTagMgr.Create(ctx, &catalog.ProductTag{
 				ProductTagGenerated: catalog.ProductTagGenerated{
 					ProductId: p.Id,
 					TagId:     tags[ti].Id,
@@ -318,10 +374,10 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 					IsActive:      true,
 				},
 			}
-			if err := catalog.ProductVariantObjects.Create(ctx, pv); err != nil {
+			if err := variantMgr.Create(ctx, pv); err != nil {
 				return fmt.Errorf("seed variant %s: %w", vs.SKU, err)
 			}
-			_ = inventory.InventoryLogObjects.Create(ctx, &inventory.InventoryLog{
+			_ = invLogMgr.Create(ctx, &inventory.InventoryLog{
 				InventoryLogGenerated: inventory.InventoryLogGenerated{
 					ProductId:      p.Id,
 					VariantId:      pv.Id,
@@ -379,7 +435,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 		},
 	}
 	for _, c := range coupons {
-		if err := cart.CouponObjects.Create(ctx, c); err != nil {
+		if err := couponMgr.Create(ctx, c); err != nil {
 			return fmt.Errorf("seed coupon %s: %w", c.Code, err)
 		}
 	}
@@ -413,10 +469,10 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			DeliveredAt:      now.Add(-12 * time.Hour),
 		},
 	}
-	if err := orders.OrderObjects.Create(ctx, sampleOrder); err != nil {
+	if err := orderMgr.Create(ctx, sampleOrder); err != nil {
 		return fmt.Errorf("seed sample order: %w", err)
 	}
-	_ = orders.OrderItemObjects.Create(ctx, &orders.OrderItem{
+	_ = orderItemMgr.Create(ctx, &orders.OrderItem{
 		OrderItemGenerated: orders.OrderItemGenerated{
 			OrderId:     sampleOrder.Id,
 			ProductId:   createdProducts[1].Id,
@@ -427,7 +483,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			UnitPrice:   349.00,
 		},
 	})
-	_ = orders.PaymentObjects.Create(ctx, &orders.Payment{
+	_ = paymentMgr.Create(ctx, &orders.Payment{
 		PaymentGenerated: orders.PaymentGenerated{
 			OrderId:       sampleOrder.Id,
 			Provider:      "demo_card",
@@ -441,7 +497,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 	})
 
 	// Seed Verified Reviews (triggers RecomputeProductRating hook automatically)
-	_ = catalog.ProductReviewObjects.Create(ctx, &catalog.ProductReview{
+	_ = reviewMgr.Create(ctx, &catalog.ProductReview{
 		ProductReviewGenerated: catalog.ProductReviewGenerated{
 			ProductId:          createdProducts[1].Id,
 			CustomerId:         aliceProfile.Id,
@@ -454,7 +510,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			HelpfulCount:       12,
 		},
 	})
-	_ = catalog.ProductReviewObjects.Create(ctx, &catalog.ProductReview{
+	_ = reviewMgr.Create(ctx, &catalog.ProductReview{
 		ProductReviewGenerated: catalog.ProductReviewGenerated{
 			ProductId:          createdProducts[0].Id,
 			CustomerId:         bobProfile.Id,
@@ -467,7 +523,6 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 		},
 	})
 
-	_ = database
 	return nil
 }
 

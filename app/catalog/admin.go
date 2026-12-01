@@ -7,9 +7,9 @@ import (
 	"github.com/forgego/forge/orm"
 )
 
-// RegisterAdmin registers catalog models with the Forge admin site.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[Category]{
+// RegisterAdmin registers catalog models with the given Forge admin site.
+func RegisterAdmin(site *admin.Site) error {
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Category]{
 		ListDisplay: []admin.Field{
 			CategoryFieldsInstance.Id,
 			CategoryFieldsInstance.Name,
@@ -27,20 +27,22 @@ func RegisterAdmin() error {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Tag]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Tag]{
 		ListDisplay:  []admin.Field{TagFieldsInstance.Id, TagFieldsInstance.Name, TagFieldsInstance.Slug, TagFieldsInstance.Color},
 		SearchFields: []admin.Field{TagFieldsInstance.Name, TagFieldsInstance.Slug},
 	}); err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[ProductTag]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[ProductTag]{
 		ListDisplay: []admin.Field{ProductTagFieldsInstance.Id, ProductTagFieldsInstance.ProductId, ProductTagFieldsInstance.TagId},
 	}); err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Product]{
+	var productAdmin *admin.Admin[Product]
+	var err error
+	productAdmin, err = admin.RegisterWithSite(site, &admin.Config[Product]{
 		ListDisplay: []admin.Field{
 			ProductFieldsInstance.Id,
 			ProductFieldsInstance.Sku,
@@ -72,7 +74,7 @@ func RegisterAdmin() error {
 				Label: "Publish selected products",
 				Handler: func(ctx context.Context, objs []*Product) error {
 					for _, p := range objs {
-						if err := ProductObjects.UpdateFields(ctx, p.Id, orm.UpdateMap{"is_active": true}); err != nil {
+						if err := productAdmin.Manager().UpdateFields(ctx, p.Id, orm.UpdateMap{"is_active": true}); err != nil {
 							return err
 						}
 					}
@@ -84,7 +86,7 @@ func RegisterAdmin() error {
 				Label: "Mark as featured",
 				Handler: func(ctx context.Context, objs []*Product) error {
 					for _, p := range objs {
-						if err := ProductObjects.UpdateFields(ctx, p.Id, orm.UpdateMap{"is_featured": true}); err != nil {
+						if err := productAdmin.Manager().UpdateFields(ctx, p.Id, orm.UpdateMap{"is_featured": true}); err != nil {
 							return err
 						}
 					}
@@ -92,11 +94,12 @@ func RegisterAdmin() error {
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[ProductVariant]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[ProductVariant]{
 		ListDisplay: []admin.Field{
 			ProductVariantFieldsInstance.Id,
 			ProductVariantFieldsInstance.ProductId,
@@ -112,7 +115,8 @@ func RegisterAdmin() error {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[ProductReview]{
+	var reviewAdmin *admin.Admin[ProductReview]
+	reviewAdmin, err = admin.RegisterWithSite(site, &admin.Config[ProductReview]{
 		ListDisplay: []admin.Field{
 			ProductReviewFieldsInstance.Id,
 			ProductReviewFieldsInstance.ProductId,
@@ -132,16 +136,17 @@ func RegisterAdmin() error {
 				Label: "Approve selected reviews",
 				Handler: func(ctx context.Context, objs []*ProductReview) error {
 					for _, r := range objs {
-						if err := ProductReviewObjects.UpdateFields(ctx, r.Id, orm.UpdateMap{"status": "approved"}); err != nil {
+						if err := reviewAdmin.Manager().UpdateFields(ctx, r.Id, orm.UpdateMap{"status": "approved"}); err != nil {
 							return err
 						}
-						_ = RecomputeProductRating(ctx, r.ProductId)
+						_ = RecomputeProductRatingWithDB(ctx, reviewAdmin.Manager().Database(), r.ProductId)
 					}
 					return nil
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
