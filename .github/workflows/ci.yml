@@ -2,7 +2,15 @@ name: CI
 
 on:
   push:
+    branches: [master]
   pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
 
 jobs:
   sqlite:
@@ -14,11 +22,21 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Install saz CLI
+        run: |
+          go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
+          saz version
+
       - name: Vet
         run: go vet ./...
 
       - name: Test (SQLite)
-        run: go test -race ./...
+        run: go test -race -count=1 -timeout 1200s ./...
+
+      - name: Feature coverage matrix
+        run: |
+          GOSAZ_COVERAGE_REPORT=1 go test -count=1 -run TestEveryFeatureCovered ./tests/catalog/
+          cat tests/catalog/coverage.md >> "$GITHUB_STEP_SUMMARY"
 
   postgres:
     runs-on: ubuntu-latest
@@ -43,12 +61,17 @@ jobs:
         with:
           go-version-file: go.mod
 
+      - name: Install saz CLI
+        run: |
+          go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
+          saz version
+
       - name: Test (PostgreSQL)
         env:
-          FORGE_TEST_POSTGRES: "1"
-          FORGE_DATABASE_HOST: localhost
-          FORGE_DATABASE_PORT: "5432"
-          FORGE_DATABASE_USER: postgres
-          FORGE_DATABASE_PASSWORD: postgres
-          FORGE_DATABASE_SSLMODE: disable
-        run: go test -race ./...
+          GOSAZ_TEST_POSTGRES: "1"
+          GOSAZ_DATABASE_HOST: localhost
+          GOSAZ_DATABASE_PORT: "5432"
+          GOSAZ_DATABASE_USER: postgres
+          GOSAZ_DATABASE_PASSWORD: postgres
+          GOSAZ_DATABASE_SSLMODE: disable
+        run: go test -race -count=1 -p 2 -timeout 1200s ./...
