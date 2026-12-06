@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/forgego/forge/schema"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // CustomerProfile extends the built-in identity User with e-commerce profile data.
@@ -19,7 +19,10 @@ func (CustomerProfile) Fields() []schema.Field {
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
 		schema.Int64Field("user_id", schema.Required(), schema.Unique()),
 		schema.StringField("full_name", schema.Required(), schema.MaxLength(150)),
-		schema.StringField("phone", schema.Optional(), schema.MaxLength(32)),
+		schema.StringField("phone", schema.Optional(), schema.MaxLength(32), schema.DBComment("E.164 format")),
+		schema.DateField("birth_date", schema.Optional()),
+		schema.TimeField("preferred_contact_time", schema.Optional()),
+		schema.BytesField("avatar_thumbnail", schema.Optional()),
 		schema.StringField("loyalty_tier", schema.Required(), schema.MaxLength(32), schema.Default("standard")),
 		schema.StringField("default_currency", schema.Required(), schema.MaxLength(8), schema.Default("USD")),
 		schema.Int32Field("total_orders", schema.Required(), schema.Default(0)),
@@ -125,7 +128,7 @@ func (Address) Meta() schema.Meta {
 
 func (Address) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("customer_id", "CustomerProfile", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("addresses")),
+		schema.ForeignKeyField("customer_id", "CustomerProfile", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("addresses"), schema.RelatedQueryName("address")),
 	}
 }
 
@@ -157,4 +160,37 @@ func (Address) Hooks() *schema.ModelHooks {
 			}
 			return nil
 		})
+}
+
+// APIKey stores hashed API keys for authenticating API requests.
+type APIKey struct {
+	APIKeyGenerated
+}
+
+func (APIKey) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("user_id", schema.Required()),
+		schema.StringField("name", schema.MaxLength(100), schema.Default("")),
+		schema.StringField("key_hash", schema.Required(), schema.MaxLength(64), schema.Unique()),
+		schema.DateTimeField("created_at", schema.AutoNowAdd()),
+	}
+}
+
+func (APIKey) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:         "api_keys",
+		VerboseName:       "API Key",
+		VerboseNamePlural: "API Keys",
+		OrderBy:           []string{"-created_at"},
+		Indexes: []schema.Index{
+			{Name: "idx_api_keys_user_id", Fields: []string{"user_id"}},
+		},
+	}
+}
+
+func (APIKey) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("user_id", "User", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("api_keys")),
+	}
 }

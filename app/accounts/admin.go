@@ -3,11 +3,11 @@ package accounts
 import (
 	"context"
 
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// RegisterAdmin registers CustomerProfile and Address with the given Forge admin site.
+// RegisterAdmin registers CustomerProfile and Address with the given Gosaz admin site.
 func RegisterAdmin(site *admin.Site) error {
 	var profileAdmin *admin.Admin[CustomerProfile]
 	var err error

@@ -1,48 +1,59 @@
 package commerce
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
+	"mime"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"sync"
 	"time"
 
-	"github.com/forgego/ecommerce-example/app/accounts"
-	"github.com/forgego/ecommerce-example/app/cart"
-	"github.com/forgego/ecommerce-example/app/catalog"
-	"github.com/forgego/ecommerce-example/app/dashboard"
-	"github.com/forgego/ecommerce-example/app/inventory"
-	"github.com/forgego/ecommerce-example/app/orders"
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/api"
-	"github.com/forgego/forge/api/authentication"
-	"github.com/forgego/forge/api/permissions"
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/filter"
-	"github.com/forgego/forge/identity"
-	identitymodels "github.com/forgego/forge/identity/models"
-	"github.com/forgego/forge/orm"
-	"github.com/forgego/forge/server"
 	"github.com/go-chi/chi/v5"
+	"github.com/gosaz-dev/ecommerce-example/app/accounts"
+	"github.com/gosaz-dev/ecommerce-example/app/cart"
+	"github.com/gosaz-dev/ecommerce-example/app/catalog"
+	"github.com/gosaz-dev/ecommerce-example/app/dashboard"
+	"github.com/gosaz-dev/ecommerce-example/app/inventory"
+	"github.com/gosaz-dev/ecommerce-example/app/orders"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/admin/api/rest"
+	"github.com/gosaz-dev/gosaz/api"
+	"github.com/gosaz-dev/gosaz/api/authentication"
+	"github.com/gosaz-dev/gosaz/api/parsers"
+	"github.com/gosaz-dev/gosaz/api/permissions"
+	"github.com/gosaz-dev/gosaz/api/renderers"
+	"github.com/gosaz-dev/gosaz/api/throttling"
+	"github.com/gosaz-dev/gosaz/audit"
+	"github.com/gosaz-dev/gosaz/config"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/filter"
+	"github.com/gosaz-dev/gosaz/identity"
+	identitymodels "github.com/gosaz-dev/gosaz/identity/models"
+	"github.com/gosaz-dev/gosaz/operation"
+	"github.com/gosaz-dev/gosaz/orm"
+	"github.com/gosaz-dev/gosaz/server"
 )
 
 // RegisterAll wires identity & admin auth and mounts all /api/v1 REST endpoints
 // using managers bound to database.
-func RegisterAll(router *server.Router, database *db.DB, idSys *identity.IdentitySystem, adminSite *admin.Site) error {
-	// Wire Forge Admin authentication to identity.UserRepo so seeded staff users
-	// (e.g. admin@forge-shop.local / manager@forge-shop.local) can sign into /admin.
+func RegisterAll(router *server.Router, cfg *config.Config, database *db.DB, idSys *identity.IdentitySystem, adminSite *admin.Site) error {
+	// Wire Gosaz Admin authentication to identity.UserRepo so seeded staff users
+	// (e.g. admin@gosaz-shop.local / manager@gosaz-shop.local) can sign into /admin.
 	if adminSite != nil && idSys != nil {
 		adminSite.SetUserStore(idSys.UserRepo)
 		adminSite.SetLoginAuthenticator(&identityAdminAuthenticator{idSys: idSys})
 	}
 
-	svc, err := newService(database, idSys)
+	svc, err := newService(cfg, database, idSys)
 	if err != nil {
 		return err
 	}
@@ -51,7 +62,15 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 	sessionLookup := func(token string) (interface{}, error) {
 		return svc.resolveUserFromToken(context.Background(), token)
 	}
-	tokenAuth := authentication.NewTokenAuthentication(sessionLookup)
+	tokenAuth := newSessionTokenAuthentication(sessionLookup)
+	svc.initAPIAuth()
+	jwtAuth := svc.jwtAuthentication()
+	apiKeyAuth := svc.apiKeyAuthentication()
+	writeAuth := []authentication.Authentication{tokenAuth}
+	if jwtAuth != nil {
+		writeAuth = append(writeAuth, jwtAuth)
+	}
+	writeAuth = append(writeAuth, apiKeyAuth)
 
 	apiRouter := api.NewRouter("/api/v1")
 
@@ -74,45 +93,58 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 	invVS := inventory.NewInventoryLogViewSet()
 	invVS.Queryset = svc.inventoryLogs
 	invVS.ReadOnly = true
-	invVS.Authentication = []authentication.Authentication{tokenAuth}
+	invVS.Authentication = writeAuth
 	invVS.Permissions = []permissions.Permission{permissions.NewIsAdminUser()}
 	apiRouter.Register("inventory-logs", invVS)
 
 	// Products ViewSet (public read, staff write).
 	prodVS := catalog.NewProductViewSet()
 	prodVS.Queryset = svc.products
-	prodVS.Authentication = []authentication.Authentication{tokenAuth}
+	prodVS.Authentication = writeAuth
 	prodVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticatedOrReadOnly()}
-	prodVS.Filterable = []string{"category_id", "is_featured", "is_active"}
+	prodVS.Filterable = []string{"category_id", "is_featured", "is_active", "name", "price"}
+	prodVS.Renderers = []renderers.Renderer{renderers.NewJSONRenderer(), renderers.NewCSVRenderer()}
 	apiRouter.Register("products", prodVS)
 
 	// Reviews ViewSet (public read, authenticated write).
 	revVS := catalog.NewProductReviewViewSet()
 	revVS.Queryset = svc.productReviews
-	revVS.Authentication = []authentication.Authentication{tokenAuth}
+	revVS.Authentication = writeAuth
 	revVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticatedOrReadOnly()}
+	revVS.Throttles = []throttling.Throttle{
+		throttling.NewAnonRateThrottle("2/min"),
+		throttling.NewUserRateThrottle("100/hour"),
+	}
 	apiRouter.Register("reviews", revVS)
 
 	// Coupons ViewSet (admin only).
 	couponVS := cart.NewCouponViewSet()
 	couponVS.Queryset = svc.coupons
-	couponVS.Authentication = []authentication.Authentication{tokenAuth}
+	couponVS.Authentication = writeAuth
 	couponVS.Permissions = []permissions.Permission{permissions.NewIsAdminUser()}
 	apiRouter.Register("coupons", couponVS)
 
-	// Orders ViewSet (authenticated).
+	// Orders ViewSet (authenticated, scoped to the requesting customer).
 	orderVS := orders.NewOrderViewSet()
 	orderVS.Queryset = svc.orders
-	orderVS.Authentication = []authentication.Authentication{tokenAuth}
+	orderVS.Authentication = writeAuth
 	orderVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticated()}
-	apiRouter.Register("orders", orderVS)
+	orderVS.Parsers = []parsers.Parser{parsers.NewJSONParser(), parsers.NewFormParser()}
+	apiRouter.Register("orders", &customerOrderViewSet{OrderViewSet: orderVS, svc: svc})
 
-	// Addresses ViewSet (authenticated).
+	// Addresses ViewSet (authenticated, scoped to the requesting customer).
 	addrVS := accounts.NewAddressViewSet()
 	addrVS.Queryset = svc.addresses
-	addrVS.Authentication = []authentication.Authentication{tokenAuth}
+	addrVS.Authentication = writeAuth
 	addrVS.Permissions = []permissions.Permission{permissions.NewIsAuthenticated()}
-	apiRouter.Register("addresses", addrVS)
+	addrVS.Parsers = []parsers.Parser{parsers.NewJSONParser(), parsers.NewFormParser()}
+	apiRouter.Register("addresses", &customerAddressViewSet{AddressViewSet: addrVS, svc: svc})
+
+	// Custom viewset action (admin only): POST /api/v1/products/{id}/feature
+	apiRouter.Action("products", "feature", api.ActionConfig{
+		Methods: []string{http.MethodPost},
+		Detail:  true,
+	}, svc.handleFeatureProduct)
 
 	apiRouter.RegisterRoutes(router)
 
@@ -121,6 +153,7 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 	router.Get("/api/v1/catalog/search", svc.handleCatalogSearch)
 	router.Get("/api/v1/catalog/stats", svc.handleCatalogStats)
 	router.Get("/api/v1/products/{id}/detail", svc.handleProductDetail)
+	router.Get("/api/v1/catalog/versioned", svc.handleVersionedCatalog)
 
 	router.Get("/api/v1/cart", svc.handleGetCart)
 	router.Post("/api/v1/cart/items", svc.handleAddCartItem)
@@ -139,7 +172,10 @@ func RegisterAll(router *server.Router, database *db.DB, idSys *identity.Identit
 	router.Post("/api/v1/account/addresses", svc.handleCreateAddress)
 	router.Delete("/api/v1/account/addresses/{id}", svc.handleDeleteAddress)
 
-	router.Get("/api/openapi.json", svc.handleOpenAPI)
+	router.Post("/api/v1/auth/jwt", svc.handleIssueJWT)
+
+	// Framework OpenAPI generator (replaces hand-rolled document).
+	router.Get("/api/openapi.json", svc.frameworkOpenAPIHandler(apiRouter))
 
 	return nil
 }
@@ -153,16 +189,63 @@ func (a *identityAdminAuthenticator) AuthenticateAdmin(ctx context.Context, user
 	if err != nil || u == nil {
 		u, err = a.idSys.UserRepo.GetByEmail(ctx, username)
 		if err != nil || u == nil {
-			return "", fmt.Errorf("invalid credentials")
+			return "", rest.ErrInvalidLogin
 		}
 	}
 	if !u.IsActive || u.IsLocked || (!u.IsStaff && !u.IsSuperuser) {
-		return "", fmt.Errorf("staff privileges required")
+		return "", rest.ErrInvalidLogin
 	}
 	if !identity.CheckPassword(password, u.Password) {
-		return "", fmt.Errorf("invalid credentials")
+		return "", rest.ErrInvalidLogin
 	}
 	return u.Username, nil
+}
+
+// sessionTokenAuthentication accepts the session key as either a Bearer or a
+// Token credential so the same login response works for the storefront and the
+// generated ViewSets. Parsing, token lookup and account-state validation are
+// delegated to the framework TokenAuthentication; Bearer credentials are
+// rewritten to the framework's Token scheme before delegating.
+type sessionTokenAuthentication struct {
+	token *authentication.TokenAuthentication
+}
+
+func newSessionTokenAuthentication(lookup func(string) (interface{}, error)) *sessionTokenAuthentication {
+	return &sessionTokenAuthentication{token: authentication.NewTokenAuthentication(lookup)}
+}
+
+func (a *sessionTokenAuthentication) Authenticate(r *http.Request) (*authentication.AuthResult, error) {
+	parts := strings.SplitN(strings.TrimSpace(r.Header.Get("Authorization")), " ", 2)
+	if len(parts) == 2 && strings.EqualFold(parts[0], "Bearer") {
+		cred := strings.TrimSpace(parts[1])
+		// A JWT has exactly three non-empty dot-separated segments. Pass those
+		// through so JWTAuthentication can validate them; session keys never
+		// have this shape.
+		if isJWTShape(cred) {
+			return nil, nil
+		}
+		clone := r.Clone(r.Context())
+		clone.Header.Set("Authorization", "Token "+cred)
+		return a.token.Authenticate(clone)
+	}
+	return a.token.Authenticate(r)
+}
+
+func isJWTShape(token string) bool {
+	parts := strings.Split(token, ".")
+	if len(parts) != 3 {
+		return false
+	}
+	for _, p := range parts {
+		if p == "" {
+			return false
+		}
+	}
+	return true
+}
+
+func (a *sessionTokenAuthentication) AuthenticateHeader(r *http.Request) string {
+	return a.token.AuthenticateHeader(r)
 }
 
 type idempotencyEntry struct {
@@ -171,10 +254,14 @@ type idempotencyEntry struct {
 }
 
 type service struct {
+	cfg         *config.Config
 	db          *db.DB
 	idSys       *identity.IdentitySystem
 	idemMu      sync.Mutex
 	idempotency map[string]idempotencyEntry
+	opRunner    *operation.Runner
+	auditSink   *audit.SQLSink
+	jwtSecret   []byte
 
 	customerProfiles *orm.Manager[accounts.CustomerProfile]
 	addresses        *orm.Manager[accounts.Address]
@@ -193,7 +280,7 @@ type service struct {
 	inventoryLogs    *orm.Manager[inventory.InventoryLog]
 }
 
-func newService(database *db.DB, idSys *identity.IdentitySystem) (*service, error) {
+func newService(cfg *config.Config, database *db.DB, idSys *identity.IdentitySystem) (*service, error) {
 	customerProfiles, err := orm.NewManagerWithDB[accounts.CustomerProfile]("customer_profiles", database)
 	if err != nil {
 		return nil, err
@@ -255,6 +342,7 @@ func newService(database *db.DB, idSys *identity.IdentitySystem) (*service, erro
 		return nil, err
 	}
 	return &service{
+		cfg:              cfg,
 		db:               database,
 		idSys:            idSys,
 		idempotency:      make(map[string]idempotencyEntry),
@@ -305,12 +393,286 @@ func (s *service) currentUser(r *http.Request) *identitymodels.User {
 			}
 		}
 	}
-	if c, err := r.Cookie("forge_session"); err == nil && c.Value != "" {
-		if u, err := s.resolveUserFromToken(r.Context(), c.Value); err == nil {
-			return u
+	// The storefront authenticates with bearer tokens.
+	return nil
+}
+
+// currentCustomerProfile resolves the customer profile that owns the rows the
+// request may read or write. It returns false when the request is anonymous or
+// the user has no customer profile (for example staff and managers), so callers
+// never invent a profile just to satisfy an ownership check.
+func (s *service) currentCustomerProfile(r *http.Request) (*accounts.CustomerProfile, bool) {
+	u := s.currentUser(r)
+	if u == nil {
+		return nil, false
+	}
+	qs, err := s.customerProfiles.Filter(accounts.CustomerProfileFieldsInstance.UserId.Eq(u.ID))
+	if err != nil {
+		return nil, false
+	}
+	prof, err := qs.Get(r.Context())
+	if err != nil || prof == nil {
+		return nil, false
+	}
+	return prof, true
+}
+
+// ownerScopedManager narrows a manager to the rows owned by one customer.
+// QuerySet covers list pagination and Get covers retrieve, update and destroy,
+// so every route of a scoped viewset only sees the requesting user's records.
+type ownerScopedManager[T any] struct {
+	*orm.Manager[T]
+	field   orm.Field[int64]
+	ownerID int64
+}
+
+func (m ownerScopedManager[T]) QuerySet() orm.QuerySet[T] {
+	return m.Manager.QuerySet().Filter(m.field.Eq(m.ownerID))
+}
+
+func (m ownerScopedManager[T]) Get(ctx context.Context, id int64) (*T, error) {
+	return m.QuerySet().Filter(orm.F("id").Eq(id)).Get(ctx)
+}
+
+var errUnsupportedMediaType = errors.New("unsupported media type")
+var errInvalidJSONBody = errors.New("invalid json body")
+
+// withOwnerField rewrites the request body so its owner column always names the
+// requesting customer rather than a client-supplied value.
+func (s *service) withOwnerField(r *http.Request, field string, ownerID int64) (*http.Request, error) {
+	if r.Body == nil {
+		return r, nil
+	}
+	raw, err := io.ReadAll(r.Body)
+	if err != nil {
+		return nil, fmt.Errorf("read request body: %w", err)
+	}
+	r.Body = io.NopCloser(bytes.NewReader(raw))
+
+	mediaType := ""
+	if ct := r.Header.Get("Content-Type"); ct != "" {
+		mediaType, _, err = mime.ParseMediaType(ct)
+		if err != nil {
+			return nil, fmt.Errorf("invalid content type: %w", err)
 		}
 	}
-	return nil
+
+	var encoded []byte
+	switch mediaType {
+	case "application/x-www-form-urlencoded":
+		values, err := url.ParseQuery(string(raw))
+		if err != nil {
+			return nil, fmt.Errorf("invalid form body: %w", err)
+		}
+		values.Set(field, strconv.FormatInt(ownerID, 10))
+		encoded = []byte(values.Encode())
+	case "multipart/form-data":
+		return nil, errUnsupportedMediaType
+	case "application/json", "":
+		var data map[string]interface{}
+		if err := json.Unmarshal(raw, &data); err != nil {
+			return nil, fmt.Errorf("%w: %v", errInvalidJSONBody, err)
+		}
+		if data == nil {
+			return nil, fmt.Errorf("%w: expected an object", errInvalidJSONBody)
+		}
+		data[field] = ownerID
+		encoded, err = json.Marshal(data)
+		if err != nil {
+			return nil, fmt.Errorf("encode request body: %w", err)
+		}
+	default:
+		// Default to JSON parsing for backwards-compatible behavior.
+		var data map[string]interface{}
+		if err := json.Unmarshal(raw, &data); err != nil {
+			return nil, fmt.Errorf("%w: %v", errInvalidJSONBody, err)
+		}
+		if data == nil {
+			return nil, fmt.Errorf("%w: expected an object", errInvalidJSONBody)
+		}
+		data[field] = ownerID
+		encoded, err = json.Marshal(data)
+		if err != nil {
+			return nil, fmt.Errorf("encode request body: %w", err)
+		}
+	}
+
+	clone := r.Clone(r.Context())
+	clone.Body = io.NopCloser(bytes.NewReader(encoded))
+	clone.ContentLength = int64(len(encoded))
+	clone.Header = r.Header.Clone()
+	clone.Header.Set("Content-Length", strconv.Itoa(len(encoded)))
+	return clone, nil
+}
+
+// scopeWriteBody rejects authenticated users without a customer profile (staff
+// cannot create or update customer-owned rows) and forces the owner column to
+// the caller's profile id. It writes the error response itself and reports
+// whether the caller may continue.
+func (s *service) scopeWriteBody(w http.ResponseWriter, r *http.Request, ownerID int64, field string) (*http.Request, bool) {
+	if ownerID == 0 {
+		writeErr(w, http.StatusForbidden, "a customer profile is required for this operation")
+		return nil, false
+	}
+	scoped, err := s.withOwnerField(r, field, ownerID)
+	if err != nil {
+		if errors.Is(err, errUnsupportedMediaType) {
+			writeErr(w, http.StatusUnsupportedMediaType, "unsupported media type")
+			return nil, false
+		}
+		if errors.Is(err, errInvalidJSONBody) {
+			_ = server.SendError(w, http.StatusBadRequest, "Invalid JSON")
+			return nil, false
+		}
+		writeErr(w, http.StatusBadRequest, err.Error())
+		return nil, false
+	}
+	return scoped, true
+}
+
+// scopedBase copies a viewset configuration onto a fresh request viewset with
+// a different Queryset. BaseViewSet carries a mutex, so it must not be copied
+// by assignment.
+func scopedBase(base *api.BaseViewSet, queryset interface{}) *api.BaseViewSet {
+	return &api.BaseViewSet{
+		Serializer:                 base.Serializer,
+		Queryset:                   queryset,
+		Model:                      base.Model,
+		Filterable:                 base.Filterable,
+		ExcludeResponseFields:      base.ExcludeResponseFields,
+		ReadOnlyRequestFields:      base.ReadOnlyRequestFields,
+		OperationOnlyFields:        base.OperationOnlyFields,
+		RejectUnknownRequestFields: base.RejectUnknownRequestFields,
+		ReadOnly:                   base.ReadOnly,
+		Authentication:             base.Authentication,
+		Permissions:                base.Permissions,
+		Throttles:                  base.Throttles,
+		Parsers:                    base.Parsers,
+		Renderers:                  base.Renderers,
+		Versioning:                 base.Versioning,
+		PerPage:                    base.PerPage,
+		ErrorWriter:                base.ErrorWriter,
+	}
+}
+
+type customerAddressViewSet struct {
+	*accounts.AddressViewSet
+	svc *service
+}
+
+func (v *customerAddressViewSet) ownerView(r *http.Request) (*api.BaseViewSet, int64) {
+	var ownerID int64
+	if prof, ok := v.svc.currentCustomerProfile(r); ok {
+		ownerID = prof.Id
+	}
+	base := scopedBase(v.AddressViewSet.BaseViewSet, ownerScopedManager[accounts.Address]{
+		Manager: v.svc.addresses,
+		field:   accounts.AddressFieldsInstance.CustomerId,
+		ownerID: ownerID,
+	})
+	return base, ownerID
+}
+
+func (v *customerAddressViewSet) List(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.List(w, r)
+}
+
+func (v *customerAddressViewSet) Create(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.Create(w, r)
+}
+
+func (v *customerAddressViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.Retrieve(w, r)
+}
+
+func (v *customerAddressViewSet) Update(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.Update(w, r)
+}
+
+func (v *customerAddressViewSet) PartialUpdate(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.PartialUpdate(w, r)
+}
+
+func (v *customerAddressViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.Destroy(w, r)
+}
+
+type customerOrderViewSet struct {
+	*orders.OrderViewSet
+	svc *service
+}
+
+func (v *customerOrderViewSet) ownerView(r *http.Request) (*api.BaseViewSet, int64) {
+	var ownerID int64
+	if prof, ok := v.svc.currentCustomerProfile(r); ok {
+		ownerID = prof.Id
+	}
+	base := scopedBase(v.OrderViewSet.BaseViewSet, ownerScopedManager[orders.Order]{
+		Manager: v.svc.orders,
+		field:   orders.OrderFieldsInstance.CustomerId,
+		ownerID: ownerID,
+	})
+	return base, ownerID
+}
+
+func (v *customerOrderViewSet) List(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.List(w, r)
+}
+
+func (v *customerOrderViewSet) Create(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.Create(w, r)
+}
+
+func (v *customerOrderViewSet) Retrieve(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.Retrieve(w, r)
+}
+
+func (v *customerOrderViewSet) Update(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.Update(w, r)
+}
+
+func (v *customerOrderViewSet) PartialUpdate(w http.ResponseWriter, r *http.Request) {
+	base, ownerID := v.ownerView(r)
+	r, ok := v.svc.scopeWriteBody(w, r, ownerID, "customer_id")
+	if !ok {
+		return
+	}
+	base.PartialUpdate(w, r)
+}
+
+func (v *customerOrderViewSet) Destroy(w http.ResponseWriter, r *http.Request) {
+	base, _ := v.ownerView(r)
+	base.Destroy(w, r)
 }
 
 func (s *service) ensureCustomerProfile(ctx context.Context, u *identitymodels.User) (*accounts.CustomerProfile, error) {
@@ -981,319 +1343,46 @@ func (s *service) handleCheckout(w http.ResponseWriter, r *http.Request) {
 		}
 	}
 
-	var req struct {
-		RecipientName string `json:"recipient_name"`
-		Line1         string `json:"line1"`
-		City          string `json:"city"`
-		State         string `json:"state"`
-		PostalCode    string `json:"postal_code"`
-		CountryCode   string `json:"country_code"`
-		CardLast4     string `json:"card_last4"`
-		CouponCode    string `json:"coupon_code"`
-		Items         []struct {
-			ProductID int64 `json:"product_id"`
-			VariantID int64 `json:"variant_id"`
-			Quantity  int32 `json:"quantity"`
-		} `json:"items"`
-	}
+	var req checkoutRequest
 	if err := json.NewDecoder(r.Body).Decode(&req); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid json")
 		return
 	}
-	if req.RecipientName == "" {
-		req.RecipientName = strings.TrimSpace(u.FirstName + " " + u.LastName)
-		if req.RecipientName == "" {
-			req.RecipientName = u.Username
-		}
-	}
-	if req.Line1 == "" {
-		req.Line1 = "742 Market Street"
-	}
-	if req.City == "" {
-		req.City = "San Francisco"
-	}
-	if req.PostalCode == "" {
-		req.PostalCode = "94103"
-	}
-	if req.CountryCode == "" {
-		req.CountryCode = "US"
-	}
-	if req.CardLast4 == "" {
-		req.CardLast4 = "4242"
-	}
 
-	prof, err := s.ensureCustomerProfile(ctx, u)
+	s.ensureOperationRunner()
+	res, err := operation.Run(operation.WithActor(ctx, checkoutActor(u)), s.opRunner, s.checkoutOperation(), checkoutInput{
+		UserID:      u.ID,
+		Username:    u.Username,
+		Email:       u.Email,
+		FirstName:   u.FirstName,
+		LastName:    u.LastName,
+		Req:         req,
+		Idempotency: strings.TrimSpace(r.Header.Get("Idempotency-Key")),
+	})
 	if err != nil {
-		writeErr(w, http.StatusInternalServerError, err.Error())
-		return
-	}
-
-	var activeCart *cart.Cart
-	type lineSpec struct {
-		ProductID int64
-		VariantID int64
-		Quantity  int32
-	}
-	var lines []lineSpec
-	var couponID int64
-
-	if len(req.Items) > 0 {
-		for _, it := range req.Items {
-			if it.Quantity > 0 {
-				lines = append(lines, lineSpec{ProductID: it.ProductID, VariantID: it.VariantID, Quantity: it.Quantity})
-			}
-		}
-	} else {
-		c, err := s.getOrCreateActiveCart(ctx, r)
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, err.Error())
+		if errors.Is(err, errInsufficientStock) || strings.Contains(err.Error(), "insufficient stock") {
+			writeErr(w, http.StatusConflict, err.Error())
 			return
 		}
-		activeCart = c
-		couponID = c.CouponId
-		cItemsQS, _ := s.cartItems.Filter(cart.CartItemFieldsInstance.CartId.Eq(c.Id))
-		cItems, _ := cItemsQS.All(ctx)
-		for _, ci := range cItems {
-			lines = append(lines, lineSpec{ProductID: ci.ProductId, VariantID: ci.VariantId, Quantity: ci.Quantity})
-		}
-	}
-
-	if len(lines) == 0 {
-		writeErr(w, http.StatusBadRequest, "cart is empty")
-		return
-	}
-
-	if req.CouponCode != "" {
-		cQS, _ := s.coupons.Filter(cart.CouponFieldsInstance.Code.Eq(strings.ToUpper(strings.TrimSpace(req.CouponCode))))
-		if coup, err := cQS.Get(ctx); err == nil && coup != nil {
-			couponID = coup.Id
-		}
-	}
-
-	snapBytes, _ := json.Marshal(map[string]string{
-		"recipient_name": req.RecipientName,
-		"line1":          req.Line1,
-		"city":           req.City,
-		"state":          req.State,
-		"postal_code":    req.PostalCode,
-		"country_code":   req.CountryCode,
-	})
-
-	var createdOrder *orders.Order
-	var createdItems []*orders.OrderItem
-
-	txErr := s.db.WithTx(ctx, func(tx *db.Tx) error {
-		sp, err := tx.CreateSavepoint("checkout_stock")
-		if err != nil {
-			return err
-		}
-
-		prodMgr := s.products.WithTx(tx)
-		varMgr := s.productVariants.WithTx(tx)
-		invMgr := s.inventoryLogs.WithTx(tx)
-		orderMgr := s.orders.WithTx(tx)
-		itemMgr := s.orderItems.WithTx(tx)
-		payMgr := s.payments.WithTx(tx)
-		coupMgr := s.coupons.WithTx(tx)
-		profMgr := s.customerProfiles.WithTx(tx)
-		cartMgr := s.carts.WithTx(tx)
-
-		var subtotal float64
-		pendingItems := make([]*orders.OrderItem, 0, len(lines))
-
-		for _, ln := range lines {
-			pQS, err := prodMgr.Filter(catalog.ProductFieldsInstance.Id.Eq(ln.ProductID))
-			if err != nil {
-				return err
-			}
-			prod, err := pQS.Get(ctx)
-			if err != nil || prod == nil {
-				return fmt.Errorf("product %d not found", ln.ProductID)
-			}
-
-			unitPrice := prod.Price
-			sku := prod.Sku
-			varName := ""
-
-			if ln.VariantID > 0 {
-				vQS, err := varMgr.Filter(catalog.ProductVariantFieldsInstance.Id.Eq(ln.VariantID))
-				if err != nil {
-					return err
-				}
-				v, err := vQS.Get(ctx)
-				if err != nil || v == nil {
-					return fmt.Errorf("variant %d not found", ln.VariantID)
-				}
-				if v.StockQuantity < ln.Quantity {
-					_ = sp.RollbackToSavepoint()
-					return fmt.Errorf("%w: %s (%s) has %d left", errInsufficientStock, prod.Name, v.Name, v.StockQuantity)
-				}
-				if v.PriceOverride > 0 {
-					unitPrice = v.PriceOverride
-				}
-				sku = v.Sku
-				varName = v.Name
-
-				if err := varMgr.UpdateFields(ctx, v.Id, orm.UpdateMap{
-					"stock_quantity": v.StockQuantity - ln.Quantity,
-				}); err != nil {
-					return err
-				}
-			} else if prod.StockQuantity < ln.Quantity {
-				_ = sp.RollbackToSavepoint()
-				return fmt.Errorf("%w: %s has %d left", errInsufficientStock, prod.Name, prod.StockQuantity)
-			}
-
-			if prod.StockQuantity < ln.Quantity {
-				_ = sp.RollbackToSavepoint()
-				return fmt.Errorf("%w: %s has %d left", errInsufficientStock, prod.Name, prod.StockQuantity)
-			}
-			beforeStock := prod.StockQuantity
-			if err := prodMgr.UpdateFields(ctx, prod.Id, orm.UpdateMap{
-				"stock_quantity": prod.StockQuantity - ln.Quantity,
-			}); err != nil {
-				return err
-			}
-
-			if err := invMgr.Create(ctx, &inventory.InventoryLog{
-				InventoryLogGenerated: inventory.InventoryLogGenerated{
-					ProductId:      prod.Id,
-					VariantId:      ln.VariantID,
-					ChangeType:     "sale",
-					Delta:          -ln.Quantity,
-					QuantityBefore: beforeStock,
-					ReferenceType:  "order",
-					ActorUserId:    u.ID,
-					Note:           "Order checkout deduction",
-				},
-			}); err != nil {
-				return err
-			}
-
-			lineTotal := round2(float64(ln.Quantity) * unitPrice)
-			subtotal += lineTotal
-			pendingItems = append(pendingItems, &orders.OrderItem{
-				OrderItemGenerated: orders.OrderItemGenerated{
-					ProductId:   prod.Id,
-					VariantId:   ln.VariantID,
-					ProductName: prod.Name,
-					Sku:         sku,
-					VariantName: varName,
-					Quantity:    ln.Quantity,
-					UnitPrice:   unitPrice,
-					LineTotal:   lineTotal,
-				},
-			})
-		}
-
-		var discount float64
-		shipping := 12.00
-		if subtotal >= 150.00 {
-			shipping = 0
-		}
-		if couponID > 0 {
-			if cQS, err := coupMgr.Filter(cart.CouponFieldsInstance.Id.Eq(couponID)); err == nil {
-				if coup, err := cQS.Get(ctx); err == nil && coup != nil && isCouponValid(coup, subtotal) == nil {
-					switch coup.DiscountType {
-					case "percentage":
-						discount = subtotal * (coup.DiscountValue / 100.0)
-						if coup.MaxDiscountAmount > 0 && discount > coup.MaxDiscountAmount {
-							discount = coup.MaxDiscountAmount
-						}
-					case "fixed":
-						discount = coup.DiscountValue
-						if discount > subtotal {
-							discount = subtotal
-						}
-					case "free_shipping":
-						shipping = 0
-					}
-					_ = coupMgr.UpdateFields(ctx, coup.Id, orm.UpdateMap{
-						"usage_count": coup.UsageCount + 1,
-					})
-				}
-			}
-		}
-
-		taxable := subtotal - discount
-		if taxable < 0 {
-			taxable = 0
-		}
-		tax := round2(taxable * 0.08)
-		total := round2(taxable + tax + shipping)
-
-		now := time.Now().UTC()
-		ord := &orders.Order{
-			OrderGenerated: orders.OrderGenerated{
-				OrderNumber:      fmt.Sprintf("ORD-%s", randomHex(4)),
-				CustomerId:       prof.Id,
-				CouponId:         couponID,
-				CustomerEmail:    u.Email,
-				ShippingSnapshot: snapBytes,
-				Subtotal:         round2(subtotal),
-				DiscountAmount:   round2(discount),
-				TaxAmount:        tax,
-				ShippingAmount:   round2(shipping),
-				Total:            total,
-				Status:           "paid",
-				PaymentStatus:    "succeeded",
-				PaidAt:           now,
-			},
-		}
-		if err := orderMgr.Create(ctx, ord); err != nil {
-			return err
-		}
-
-		for _, oi := range pendingItems {
-			oi.OrderId = ord.Id
-			if err := itemMgr.Create(ctx, oi); err != nil {
-				return err
-			}
-		}
-
-		if err := payMgr.Create(ctx, &orders.Payment{
-			PaymentGenerated: orders.PaymentGenerated{
-				OrderId:       ord.Id,
-				Provider:      "demo_card",
-				TransactionId: fmt.Sprintf("TXN-%s", randomHex(6)),
-				Amount:        total,
-				Currency:      "USD",
-				Status:        "succeeded",
-				CardLast4:     req.CardLast4,
-				PaidAt:        now,
-			},
-		}); err != nil {
-			return err
-		}
-
-		_ = profMgr.UpdateFields(ctx, prof.Id, orm.UpdateMap{
-			"total_orders": prof.TotalOrders + 1,
-			"total_spent":  round2(prof.TotalSpent + total),
-		})
-
-		if activeCart != nil {
-			_ = cartMgr.UpdateFields(ctx, activeCart.Id, orm.UpdateMap{"status": "converted"})
-		}
-
-		createdOrder = ord
-		createdItems = pendingItems
-		return sp.ReleaseSavepoint()
-	})
-
-	if txErr != nil {
-		if errors.Is(txErr, errInsufficientStock) {
-			writeErr(w, http.StatusConflict, txErr.Error())
+		if errors.Is(err, operation.ErrDenied) {
+			writeErr(w, http.StatusUnauthorized, "please sign in to checkout")
 			return
 		}
-		writeErr(w, http.StatusBadRequest, txErr.Error())
+		// preserve previous behaviour for empty cart / validation
+		msg := err.Error()
+		if strings.Contains(msg, "cart is empty") {
+			writeErr(w, http.StatusBadRequest, "cart is empty")
+			return
+		}
+		writeErr(w, http.StatusBadRequest, msg)
 		return
 	}
 
 	dashboard.RefreshWithDB(ctx, s.db)
 
 	respBytes, _ := json.Marshal(map[string]interface{}{
-		"order": createdOrder,
-		"items": createdItems,
+		"order": res.Order,
+		"items": res.Items,
 	})
 	if idemKey := strings.TrimSpace(r.Header.Get("Idempotency-Key")); idemKey != "" {
 		cacheKey := fmt.Sprintf("%d:%s", u.ID, idemKey)
@@ -1605,21 +1694,21 @@ func (s *service) handleOpenAPI(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, map[string]interface{}{
 		"openapi": "3.0.3",
 		"info": map[string]string{
-			"title":   "Forge E-Commerce Example API",
+			"title":   "Gosaz E-Commerce Example API",
 			"version": "1.0.0",
 		},
 		"paths": map[string]interface{}{
-			"/api/auth/login":            map[string]string{"post": "Authenticate with username/email and password"},
-			"/api/auth/register":         map[string]string{"post": "Register a new customer account"},
-			"/api/v1/catalog/search":     map[string]string{"get": "FilterSet-powered catalog search"},
-			"/api/v1/catalog/stats":      map[string]string{"get": "ORM AggregateValues catalog stats"},
+			"/api/auth/login":              map[string]string{"post": "Authenticate with username/email and password"},
+			"/api/auth/register":           map[string]string{"post": "Register a new customer account"},
+			"/api/v1/catalog/search":       map[string]string{"get": "FilterSet-powered catalog search"},
+			"/api/v1/catalog/stats":        map[string]string{"get": "ORM AggregateValues catalog stats"},
 			"/api/v1/products/{id}/detail": map[string]string{"get": "Product detail with variants, tags, and reviews"},
-			"/api/v1/cart":               map[string]string{"get": "Get active cart with totals"},
-			"/api/v1/cart/items":         map[string]string{"post": "Add product/variant to cart"},
-			"/api/v1/cart/apply-coupon":  map[string]string{"post": "Validate and apply coupon code"},
-			"/api/v1/orders/checkout":    map[string]string{"post": "Atomic transactional checkout with Idempotency-Key"},
-			"/api/v1/orders/{id}/cancel": map[string]string{"post": "Cancel order and restore inventory"},
-			"/api/v1/account/overview":   map[string]string{"get": "Customer profile, addresses, and order history"},
+			"/api/v1/cart":                 map[string]string{"get": "Get active cart with totals"},
+			"/api/v1/cart/items":           map[string]string{"post": "Add product/variant to cart"},
+			"/api/v1/cart/apply-coupon":    map[string]string{"post": "Validate and apply coupon code"},
+			"/api/v1/orders/checkout":      map[string]string{"post": "Atomic transactional checkout with Idempotency-Key"},
+			"/api/v1/orders/{id}/cancel":   map[string]string{"post": "Cancel order and restore inventory"},
+			"/api/v1/account/overview":     map[string]string{"get": "Customer profile, addresses, and order history"},
 		},
 	})
 }

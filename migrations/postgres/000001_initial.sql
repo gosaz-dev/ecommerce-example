@@ -13,8 +13,17 @@ CREATE TABLE IF NOT EXISTS addresses (
     "country_code" VARCHAR(2) NOT NULL DEFAULT 'US',
     "is_default_shipping" BOOLEAN NOT NULL DEFAULT FALSE,
     "is_default_billing" BOOLEAN NOT NULL DEFAULT FALSE,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
+);
+
+-- Create table: api_keys
+CREATE TABLE IF NOT EXISTS api_keys (
+    "id" BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
+    "user_id" BIGINT NOT NULL,
+    "name" VARCHAR(100),
+    "key_hash" VARCHAR(64) NOT NULL UNIQUE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
 
 -- Create table: cart_items
@@ -34,15 +43,15 @@ CREATE TABLE IF NOT EXISTS carts (
     "customer_id" BIGINT,
     "session_token" VARCHAR(128),
     "coupon_id" BIGINT,
-    "subtotal" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "total" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "subtotal" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "total" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "status" VARCHAR(24) NOT NULL DEFAULT 'active',
-    "expires_at" TIMESTAMP,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "expires_at" TIMESTAMP WITH TIME ZONE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 
 -- Create table: categories
@@ -56,8 +65,8 @@ CREATE TABLE IF NOT EXISTS categories (
     "sort_order" INTEGER NOT NULL DEFAULT 0,
     "level" INTEGER NOT NULL DEFAULT 0,
     "is_active" BOOLEAN NOT NULL DEFAULT TRUE,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 
 -- Create table: coupons
@@ -67,12 +76,12 @@ CREATE TABLE IF NOT EXISTS coupons (
     "name" VARCHAR(120) NOT NULL,
     "discount_type" VARCHAR(24) NOT NULL DEFAULT 'percentage',
     "discount_value" NUMERIC(10,2) NOT NULL,
-    "min_order_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "min_order_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "max_discount_amount" NUMERIC(10,2),
     "usage_limit" INTEGER NOT NULL DEFAULT 1000,
     "usage_count" INTEGER NOT NULL DEFAULT 0,
-    "valid_from" TIMESTAMP NOT NULL,
-    "valid_until" TIMESTAMP NOT NULL,
+    "valid_from" TIMESTAMP WITH TIME ZONE NOT NULL,
+    "valid_until" TIMESTAMP WITH TIME ZONE NOT NULL,
     "is_active" BOOLEAN NOT NULL DEFAULT TRUE
 );
 
@@ -87,8 +96,8 @@ CREATE TABLE IF NOT EXISTS customer_profiles (
     "total_orders" INTEGER NOT NULL DEFAULT 0,
     "total_spent" DOUBLE PRECISION NOT NULL DEFAULT 0.000000,
     "accepts_marketing" BOOLEAN NOT NULL DEFAULT FALSE,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 
 -- Create table: inventory_logs
@@ -104,7 +113,7 @@ CREATE TABLE IF NOT EXISTS inventory_logs (
     "reference_id" BIGINT,
     "actor_user_id" BIGINT,
     "note" VARCHAR(255),
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
 
 -- Create table: order_items
@@ -130,20 +139,20 @@ CREATE TABLE IF NOT EXISTS orders (
     "customer_email" VARCHAR(255) NOT NULL,
     "shipping_snapshot" JSONB,
     "subtotal" NUMERIC(10,2) NOT NULL,
-    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "total" NUMERIC(10,2) NOT NULL,
     "status" VARCHAR(24) NOT NULL DEFAULT 'pending',
     "payment_status" VARCHAR(24) NOT NULL DEFAULT 'pending',
     "tracking_number" VARCHAR(100),
     "carrier" VARCHAR(64),
-    "paid_at" TIMESTAMP,
-    "shipped_at" TIMESTAMP,
-    "delivered_at" TIMESTAMP,
-    "cancelled_at" TIMESTAMP,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "paid_at" TIMESTAMP WITH TIME ZONE,
+    "shipped_at" TIMESTAMP WITH TIME ZONE,
+    "delivered_at" TIMESTAMP WITH TIME ZONE,
+    "cancelled_at" TIMESTAMP WITH TIME ZONE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 
 -- Create table: payments
@@ -156,8 +165,8 @@ CREATE TABLE IF NOT EXISTS payments (
     "currency" VARCHAR(8) NOT NULL DEFAULT 'USD',
     "status" VARCHAR(24) NOT NULL DEFAULT 'succeeded',
     "card_last4" VARCHAR(4),
-    "paid_at" TIMESTAMP,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL
+    "paid_at" TIMESTAMP WITH TIME ZONE,
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
 
 -- Create table: product_reviews
@@ -172,7 +181,7 @@ CREATE TABLE IF NOT EXISTS product_reviews (
     "is_verified_purchase" BOOLEAN NOT NULL DEFAULT FALSE,
     "status" VARCHAR(24) NOT NULL DEFAULT 'approved',
     "helpful_count" INTEGER NOT NULL DEFAULT 0,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
 
 -- Create table: product_tags
@@ -215,8 +224,8 @@ CREATE TABLE IF NOT EXISTS products (
     "is_featured" BOOLEAN NOT NULL DEFAULT FALSE,
     "rating_average" DOUBLE PRECISION NOT NULL DEFAULT 0.000000,
     "rating_count" INTEGER NOT NULL DEFAULT 0,
-    "created_at" TIMESTAMP DEFAULT now() NOT NULL,
-    "updated_at" TIMESTAMP DEFAULT now()
+    "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL,
+    "updated_at" TIMESTAMP WITH TIME ZONE DEFAULT now()
 );
 
 -- Create table: tags
@@ -349,6 +358,8 @@ BEGIN
 END $$;
 
 CREATE INDEX IF NOT EXISTS idx_addresses_customer ON addresses ("customer_id");
+
+CREATE INDEX IF NOT EXISTS idx_api_keys_user_id ON api_keys ("user_id");
 
 CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items ("cart_id");
 

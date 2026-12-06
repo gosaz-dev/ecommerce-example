@@ -3,11 +3,11 @@ package catalog
 import (
 	"context"
 
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// RegisterAdmin registers catalog models with the given Forge admin site.
+// RegisterAdmin registers catalog models with the given Gosaz admin site.
 func RegisterAdmin(site *admin.Site) error {
 	if _, err := admin.RegisterWithSite(site, &admin.Config[Category]{
 		ListDisplay: []admin.Field{
@@ -47,6 +47,7 @@ func RegisterAdmin(site *admin.Site) error {
 			ProductFieldsInstance.Id,
 			ProductFieldsInstance.Sku,
 			ProductFieldsInstance.Name,
+			admin.Computed("slug"),
 			ProductFieldsInstance.CategoryId,
 			ProductFieldsInstance.Price,
 			ProductFieldsInstance.StockQuantity,
@@ -58,15 +59,24 @@ func RegisterAdmin(site *admin.Site) error {
 		ListFilter: []admin.Field{
 			ProductFieldsInstance.CategoryId,
 			ProductFieldsInstance.IsActive,
-			ProductFieldsInstance.IsFeatured,
+			ProductFieldsInstance.Price,
 		},
 		SearchFields:   []admin.Field{ProductFieldsInstance.Name, ProductFieldsInstance.Sku, ProductFieldsInstance.Slug},
-		ReadOnlyFields: []string{"rating_average", "rating_count", "created_at", "updated_at"},
-		Ordering:       []admin.Field{ProductFieldsInstance.IsFeatured.Desc(), ProductFieldsInstance.CreatedAt.Desc()},
+		Ordering:       []admin.Field{ProductFieldsInstance.IsFeatured.Desc(), admin.Computed("-created_at")},
+		SortableBy:     []admin.Field{ProductFieldsInstance.Name, ProductFieldsInstance.Price, ProductFieldsInstance.CreatedAt, ProductFieldsInstance.StockQuantity},
+		ListPerPage:    25,
+		ReadOnlyFields: []string{"view_count", "rating_average", "rating_count", "created_at", "updated_at"},
+		Fields: []string{
+			"category_id", "name", "slug", "sku", "short_description", "description", "image_url",
+			"price", "compare_at_price", "stock_quantity", "is_active", "is_featured",
+			"view_count", "rating_average", "rating_count", "created_at", "updated_at",
+		},
+		RawIDFields: []string{"category_id"},
 		Fieldsets: []admin.Fieldset[Product]{
 			{Name: "Catalog Info", Fields: []string{"category_id", "name", "slug", "sku", "short_description", "description", "image_url"}},
 			{Name: "Pricing & Stock", Fields: []string{"price", "compare_at_price", "stock_quantity"}},
-			{Name: "Visibility & Ratings", Fields: []string{"is_active", "is_featured", "rating_average", "rating_count"}},
+			{Name: "Visibility & Ratings", Fields: []string{"is_active", "is_featured", "rating_average", "rating_count"}, Collapsed: true, Description: "Visibility flags and computed rating metrics."},
+			{Name: "Audit", Fields: []string{"view_count", "created_at", "updated_at"}, Collapsed: true, Description: "System-managed timestamps and counters."},
 		},
 		Actions: []admin.Action[Product]{
 			{
@@ -93,6 +103,14 @@ func RegisterAdmin(site *admin.Site) error {
 					return nil
 				},
 			},
+			admin.NewAction[Product]("deactivate_products", "Deactivate selected products", func(ctx context.Context, objs []*Product) error {
+				for _, p := range objs {
+					if err := productAdmin.Manager().UpdateFields(ctx, p.Id, orm.UpdateMap{"is_active": false}); err != nil {
+						return err
+					}
+				}
+				return nil
+			}).WithPermissions("catalog.change_product").WithConfirmation("Deactivate selected products? They will no longer be active in the catalog."),
 		},
 	})
 	if err != nil {

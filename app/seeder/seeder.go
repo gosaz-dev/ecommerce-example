@@ -6,18 +6,17 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/forgego/ecommerce-example/app/accounts"
-	"github.com/forgego/ecommerce-example/app/cart"
-	"github.com/forgego/ecommerce-example/app/catalog"
-	"github.com/forgego/ecommerce-example/app/inventory"
-	"github.com/forgego/ecommerce-example/app/orders"
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/identity"
-	identitymodels "github.com/forgego/forge/identity/models"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/ecommerce-example/app/accounts"
+	"github.com/gosaz-dev/ecommerce-example/app/catalog"
+	"github.com/gosaz-dev/ecommerce-example/app/inventory"
+	"github.com/gosaz-dev/ecommerce-example/app/orders"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/identity"
+	identitymodels "github.com/gosaz-dev/gosaz/identity/models"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// SeedIfEmpty populates realistic demo users, catalog items, coupons, orders,
+// SeedIfEmpty populates realistic demo users, catalog items, orders,
 // and reviews when the database has no products yet. It is safe to call on startup.
 func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentitySystem) error {
 	ctx = catalog.WithDB(ctx, database)
@@ -54,10 +53,6 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 	if err != nil {
 		return fmt.Errorf("init product review manager: %w", err)
 	}
-	couponMgr, err := orm.NewManagerWithDB[cart.Coupon]("coupons", database)
-	if err != nil {
-		return fmt.Errorf("init coupon manager: %w", err)
-	}
 	orderMgr, err := orm.NewManagerWithDB[orders.Order]("orders", database)
 	if err != nil {
 		return fmt.Errorf("init order manager: %w", err)
@@ -84,10 +79,10 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 	}
 
 	// 1. Seed Identity Users (Admin, Store Manager, Demo Customers)
-	if _, err := ensureUser(ctx, idSys, "admin", "admin@forge-shop.local", "Admin123!", "Forge", "Admin", true, true); err != nil {
+	if _, err := ensureUser(ctx, idSys, "admin", "admin@gosaz-shop.local", "Admin123!", "Gosaz", "Admin", true, true); err != nil {
 		return err
 	}
-	if _, err := ensureUser(ctx, idSys, "manager", "manager@forge-shop.local", "Manager123!", "Store", "Manager", true, false); err != nil {
+	if _, err := ensureUser(ctx, idSys, "manager", "manager@gosaz-shop.local", "Manager123!", "Store", "Manager", true, false); err != nil {
 		return err
 	}
 	aliceUser, err := ensureUser(ctx, idSys, "alice", "alice@example.com", "Customer123!", "Alice", "Walker", false, false)
@@ -150,14 +145,14 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 	}
 	if err := addressMgr.Create(ctx, &accounts.Address{
 		AddressGenerated: accounts.AddressGenerated{
-			CustomerId:    bobProfile.Id,
-			Label:         "Office",
-			RecipientName: "Bob Mercer",
-			Line1:         "350 Fifth Avenue",
-			City:          "New York",
-			State:         "NY",
-			PostalCode:    "10118",
-			CountryCode:   "US",
+			CustomerId:        bobProfile.Id,
+			Label:             "Office",
+			RecipientName:     "Bob Mercer",
+			Line1:             "350 Fifth Avenue",
+			City:              "New York",
+			State:             "NY",
+			PostalCode:        "10118",
+			CountryCode:       "US",
 			IsDefaultShipping: true,
 			IsDefaultBilling:  true,
 		},
@@ -243,14 +238,14 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 		Variants []variantSeed
 	}{
 		{
-			CatIdx: 0, SKU: "FORGE-BOOK-16", Name: "ForgeBook Pro 16",
+			CatIdx: 0, SKU: "GOSAZ-BOOK-16", Name: "GosazBook Pro 16",
 			Short:    "16-inch OLED workstation with 32GB unified memory and 1TB NVMe.",
 			Desc:     "Engineered for software builders and creators. Features a color-calibrated 120Hz OLED display, whisper-quiet vapor chamber cooling, and 18-hour battery life.",
 			ImageURL: "https://images.unsplash.com/photo-1517336714731-489689fd1ca8?auto=format&fit=crop&w=900&q=80",
 			Price:    1899.00, Compare: 2099.00, Stock: 22, Featured: true, TagIdxs: []int{0, 1},
 			Variants: []variantSeed{
-				{SKU: "FORGE-BOOK-16-32-SG", Name: "32GB / Space Gray", Opt1N: "Memory", Opt1V: "32GB", Opt2N: "Color", Opt2V: "Space Gray", Stock: 14, Default: true},
-				{SKU: "FORGE-BOOK-16-64-SL", Name: "64GB / Silver", Opt1N: "Memory", Opt1V: "64GB", Opt2N: "Color", Opt2V: "Silver", Price: 2299.00, Stock: 8},
+				{SKU: "GOSAZ-BOOK-16-32-SG", Name: "32GB / Space Gray", Opt1N: "Memory", Opt1V: "32GB", Opt2N: "Color", Opt2V: "Space Gray", Stock: 14, Default: true},
+				{SKU: "GOSAZ-BOOK-16-64-SL", Name: "64GB / Silver", Opt1N: "Memory", Opt1V: "64GB", Opt2N: "Color", Opt2V: "Silver", Price: 2299.00, Stock: 8},
 			},
 		},
 		{
@@ -391,54 +386,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 		}
 	}
 
-	// 6. Seed Coupons
 	now := time.Now().UTC()
-	coupons := []*cart.Coupon{
-		{
-			CouponGenerated: cart.CouponGenerated{
-				Code:              "FORGE20",
-				Name:              "20% Off Storewide",
-				DiscountType:      "percentage",
-				DiscountValue:     20.0,
-				MinOrderAmount:    50.0,
-				MaxDiscountAmount: 400.0,
-				UsageLimit:        500,
-				ValidFrom:         now.Add(-24 * time.Hour),
-				ValidUntil:        now.Add(365 * 24 * time.Hour),
-				IsActive:          true,
-			},
-		},
-		{
-			CouponGenerated: cart.CouponGenerated{
-				Code:           "SAVE25",
-				Name:           "$25 Off Orders Over $100",
-				DiscountType:   "fixed",
-				DiscountValue:  25.0,
-				MinOrderAmount: 100.0,
-				UsageLimit:     250,
-				ValidFrom:      now.Add(-24 * time.Hour),
-				ValidUntil:     now.Add(365 * 24 * time.Hour),
-				IsActive:       true,
-			},
-		},
-		{
-			CouponGenerated: cart.CouponGenerated{
-				Code:          "FREESHIP",
-				Name:          "Free Express Shipping",
-				DiscountType:  "free_shipping",
-				DiscountValue: 0,
-				UsageLimit:    1000,
-				ValidFrom:     now.Add(-24 * time.Hour),
-				ValidUntil:    now.Add(365 * 24 * time.Hour),
-				IsActive:      true,
-			},
-		},
-	}
-	for _, c := range coupons {
-		if err := couponMgr.Create(ctx, c); err != nil {
-			return fmt.Errorf("seed coupon %s: %w", c.Code, err)
-		}
-	}
 
 	// 7. Seed a Completed Sample Order for Alice + Verified Reviews
 	snapBytes, _ := json.Marshal(map[string]string{

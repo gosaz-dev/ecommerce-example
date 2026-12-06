@@ -3,11 +3,11 @@ package cart
 import (
 	"context"
 
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// RegisterAdmin registers Coupon, Cart, and CartItem with the given Forge admin site.
+// RegisterAdmin registers Coupon, Cart, and CartItem with the given Gosaz admin site.
 func RegisterAdmin(site *admin.Site) error {
 	var couponAdmin *admin.Admin[Coupon]
 	var err error

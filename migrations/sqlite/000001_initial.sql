@@ -18,6 +18,15 @@ CREATE TABLE IF NOT EXISTS addresses (
     FOREIGN KEY (customer_id) REFERENCES customer_profiles (id) ON DELETE CASCADE ON UPDATE NO ACTION
 );
 
+-- Create table: api_keys
+CREATE TABLE IF NOT EXISTS api_keys (
+    "id" INTEGER PRIMARY KEY AUTOINCREMENT,
+    "user_id" INTEGER NOT NULL,
+    "name" VARCHAR(100),
+    "key_hash" VARCHAR(64) NOT NULL UNIQUE,
+    "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL
+);
+
 -- Create table: cart_items
 CREATE TABLE IF NOT EXISTS cart_items (
     "id" INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -37,11 +46,11 @@ CREATE TABLE IF NOT EXISTS carts (
     "customer_id" INTEGER,
     "session_token" VARCHAR(128),
     "coupon_id" INTEGER,
-    "subtotal" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "total" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "subtotal" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "total" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "status" VARCHAR(24) NOT NULL DEFAULT 'active',
     "expires_at" TIMESTAMP,
     "created_at" TIMESTAMP DEFAULT CURRENT_TIMESTAMP NOT NULL,
@@ -72,7 +81,7 @@ CREATE TABLE IF NOT EXISTS coupons (
     "name" VARCHAR(120) NOT NULL,
     "discount_type" VARCHAR(24) NOT NULL DEFAULT 'percentage',
     "discount_value" NUMERIC(10,2) NOT NULL,
-    "min_order_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "min_order_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "max_discount_amount" NUMERIC(10,2),
     "usage_limit" INTEGER NOT NULL DEFAULT 1000,
     "usage_count" INTEGER NOT NULL DEFAULT 0,
@@ -136,9 +145,9 @@ CREATE TABLE IF NOT EXISTS orders (
     "customer_email" VARCHAR(255) NOT NULL,
     "shipping_snapshot" TEXT,
     "subtotal" NUMERIC(10,2) NOT NULL,
-    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
-    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.000000,
+    "discount_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "tax_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
+    "shipping_amount" NUMERIC(10,2) NOT NULL DEFAULT 0.00,
     "total" NUMERIC(10,2) NOT NULL,
     "status" VARCHAR(24) NOT NULL DEFAULT 'pending',
     "payment_status" VARCHAR(24) NOT NULL DEFAULT 'pending',
@@ -242,6 +251,8 @@ CREATE TABLE IF NOT EXISTS tags (
 );
 
 CREATE INDEX IF NOT EXISTS idx_addresses_customer ON addresses ("customer_id");
+
+CREATE INDEX IF NOT EXISTS idx_api_keys_user_id ON api_keys ("user_id");
 
 CREATE INDEX IF NOT EXISTS idx_cart_items_cart ON cart_items ("cart_id");
 

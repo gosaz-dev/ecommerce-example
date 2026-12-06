@@ -2,80 +2,72 @@ package dbsetup_test
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
-
-	"github.com/forgego/forge/db/migrate/core"
-	"github.com/forgego/forge/db/migrate/generate"
 )
 
 func TestMigrationsMatchModels(t *testing.T) {
+	if _, err := exec.LookPath("saz"); err != nil {
+		t.Skipf("saz CLI not available on PATH: %v", err)
+	}
 	_, file, _, ok := runtime.Caller(0)
 	if !ok {
 		t.Fatal("runtime.Caller failed")
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(file), "..", ".."))
 	modelsDir := filepath.Join(repoRoot, "app")
-	migrationsRoot := filepath.Join(repoRoot, "migrations")
 
 	drivers := []struct {
 		name   string
-		driver core.Driver
+		driver string
+		path   string
 	}{
-		{name: "postgres", driver: core.DriverPostgreSQL},
-		{name: "sqlite", driver: core.DriverSQLite},
+		{name: "postgres", driver: "postgres", path: filepath.Join(repoRoot, "migrations", "postgres")},
+		{name: "sqlite", driver: "sqlite3", path: filepath.Join(repoRoot, "migrations", "sqlite")},
 	}
 
 	for _, tc := range drivers {
 		t.Run(tc.name, func(t *testing.T) {
 			tmpDir := t.TempDir()
-			gen, err := generate.NewMigrationGeneratorForDriver(modelsDir, tmpDir, tc.driver)
+			// copy committed migrations so auto-detect compares against full history
+			entries, err := os.ReadDir(tc.path)
 			if err != nil {
-				t.Fatalf("create migration generator for %s: %v", tc.name, err)
+				t.Fatalf("read migrations dir: %v", err)
 			}
-			if err := gen.GenerateMigrations("initial"); err != nil {
-				t.Fatalf("generate %s migrations: %v", tc.name, err)
+			for _, e := range entries {
+				if e.IsDir() {
+					continue
+				}
+				b, err := os.ReadFile(filepath.Join(tc.path, e.Name()))
+				if err != nil {
+					t.Fatalf("read %s: %v", e.Name(), err)
+				}
+				if err := os.WriteFile(filepath.Join(tmpDir, e.Name()), b, 0o644); err != nil {
+					t.Fatalf("write %s: %v", e.Name(), err)
+				}
 			}
 
-			committedDir := filepath.Join(migrationsRoot, tc.name)
-			for _, suffix := range []string{"_initial.up.sql", "_initial.down.sql"} {
-				wantPath := singleMatch(t, tmpDir, "*"+suffix)
-				gotPath := singleMatch(t, committedDir, "*"+suffix)
-
-				wantBytes, err := os.ReadFile(wantPath)
-				if err != nil {
-					t.Fatalf("read generated %s: %v", wantPath, err)
+			dbPath := filepath.Join(t.TempDir(), "db.sqlite")
+			cmd := exec.Command("saz", "makemigrations", "drift_probe", "--auto", "--models", modelsDir, "--path", tmpDir)
+			cmd.Dir = repoRoot
+			env := make([]string, 0, len(os.Environ()))
+			for _, kv := range os.Environ() {
+				if strings.HasPrefix(kv, "GOSAZ_DATABASE_") {
+					continue
 				}
-				gotBytes, err := os.ReadFile(gotPath)
-				if err != nil {
-					t.Fatalf("read committed %s: %v", gotPath, err)
-				}
-
-				if string(gotBytes) != string(wantBytes) {
-					t.Fatalf(
-						"committed %s migration %s drifted from models in ./app.\n"+
-							"To regenerate, remove the stale initial migration and run:\n"+
-							"  go run ./cmd/makemigrations -driver %s -out migrations/%s",
-						tc.name,
-						filepath.Base(gotPath),
-						tc.name,
-						tc.name,
-					)
-				}
+				env = append(env, kv)
+			}
+			cmd.Env = append(env, "GOSAZ_DATABASE_DRIVER="+tc.driver, "GOSAZ_DATABASE_NAME="+dbPath)
+			out, err := cmd.CombinedOutput()
+			if err != nil {
+				t.Fatalf("makemigrations drift_probe for %s failed: %v\n%s", tc.name, err, out)
+			}
+			if !strings.Contains(string(out), "No changes detected") {
+				t.Fatalf("drift detected for %s:\n%s", tc.name, out)
 			}
 		})
 	}
-}
-
-func singleMatch(t *testing.T, dir, pattern string) string {
-	t.Helper()
-	matches, err := filepath.Glob(filepath.Join(dir, pattern))
-	if err != nil {
-		t.Fatalf("glob %s in %s: %v", pattern, dir, err)
-	}
-	if len(matches) != 1 {
-		t.Fatalf("expected exactly 1 file matching %s in %s, got %d (%v)", pattern, dir, len(matches), matches)
-	}
-	return matches[0]
 }

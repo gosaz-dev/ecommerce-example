@@ -6,14 +6,14 @@ import (
 	"os"
 	"strings"
 
-	"github.com/forgego/forge/db/migrate/core"
-	"github.com/forgego/forge/db/migrate/generate"
+	"github.com/gosaz-dev/gosaz/db/migrate/core"
+	"github.com/gosaz-dev/gosaz/db/migrate/generate"
 )
 
 func main() {
 	driverFlag := flag.String("driver", "", "database driver (postgres|sqlite)")
 	outDir := flag.String("out", "", "output directory for generated migrations")
-	modelsDir := flag.String("models", "app", "directory containing Forge model definitions")
+	modelsDir := flag.String("models", "app", "directory containing Gosaz model definitions")
 	name := flag.String("name", "initial", "migration name suffix")
 	flag.Parse()
 

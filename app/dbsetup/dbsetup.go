@@ -3,50 +3,37 @@ package dbsetup
 import (
 	"context"
 	"fmt"
-	"path/filepath"
-	"strings"
-
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/stores"
+	"github.com/gosaz-dev/ecommerce-example/migrations"
+	"github.com/gosaz-dev/gosaz/audit"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/db/migrate/runner"
+	"github.com/gosaz-dev/gosaz/identity"
+	"github.com/gosaz-dev/gosaz/stores"
 )
 
-// EnsureSchema applies framework store migrations and then runs the driver-specific
-// application SQL migrations under <migrationsRoot>/<driver> using Forge's MigrationRunner.
-func EnsureSchema(ctx context.Context, database *db.DB, migrationsRoot string) error {
+func EnsureSchema(ctx context.Context, database *db.DB) error {
 	if database == nil {
 		return fmt.Errorf("database is nil")
 	}
-
 	if err := stores.Migrate(ctx, database); err != nil {
 		return fmt.Errorf("migrate framework stores: %w", err)
 	}
-
-	subDir, err := driverDir(database.Driver)
+	if err := identity.Migrate(ctx, database); err != nil {
+		return fmt.Errorf("migrate identity: %w", err)
+	}
+	if err := audit.NewSQLSink(database).EnsureSchema(ctx); err != nil {
+		return fmt.Errorf("migrate audit schema: %w", err)
+	}
+	src, err := migrations.Source(database.Driver)
 	if err != nil {
 		return err
 	}
-
-	dir := filepath.Join(migrationsRoot, subDir)
-	runner, err := db.NewMigrationRunner(database, dir)
+	r, err := runner.New(database.DB, runner.Config{Driver: database.Driver}, src)
 	if err != nil {
-		return fmt.Errorf("create migration runner for %s: %w", dir, err)
+		return fmt.Errorf("create migration runner: %w", err)
 	}
-	// Do not call runner.Close(): golang-migrate's sqlite3 and postgres WithInstance
-	// drivers close the underlying shared *sql.DB on Close().
-	if err := runner.Migrate(ctx); err != nil {
-		return fmt.Errorf("apply migrations from %s: %w", dir, err)
+	if err := r.Apply(ctx); err != nil {
+		return fmt.Errorf("apply migrations: %w", err)
 	}
-
 	return nil
-}
-
-func driverDir(driver string) (string, error) {
-	switch strings.ToLower(strings.TrimSpace(driver)) {
-	case "postgres", "postgresql":
-		return "postgres", nil
-	case "sqlite", "sqlite3":
-		return "sqlite", nil
-	default:
-		return "", fmt.Errorf("unsupported database driver: %q", driver)
-	}
 }

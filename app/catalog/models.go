@@ -7,9 +7,9 @@ import (
 	"strings"
 	"time"
 
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/orm"
-	"github.com/forgego/forge/schema"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/orm"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 type dbContextKey struct{}
@@ -52,7 +52,7 @@ func (Category) Fields() []schema.Field {
 		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
 		schema.StringField("slug", schema.Required(), schema.MaxLength(140), schema.Unique()),
 		schema.TextField("description", schema.Optional()),
-		schema.StringField("image_url", schema.Optional(), schema.MaxLength(500)),
+		schema.URLField("image_url", schema.Optional(), schema.MaxLength(500)),
 		schema.Int32Field("sort_order", schema.Required(), schema.Default(0)),
 		schema.Int32Field("level", schema.Required(), schema.Default(0)),
 		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
@@ -125,7 +125,7 @@ func (Tag) Fields() []schema.Field {
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
 		schema.StringField("name", schema.Required(), schema.MaxLength(64)),
 		schema.StringField("slug", schema.Required(), schema.MaxLength(80), schema.Unique()),
-		schema.StringField("color", schema.Required(), schema.MaxLength(16), schema.Default("#2563eb")),
+		schema.StringField("color", schema.Required(), schema.MaxLength(16), schema.MinLength(4), schema.Default("#2563eb")),
 	}
 }
 
@@ -206,6 +206,10 @@ func (Product) Fields() []schema.Field {
 		schema.StringField("image_url", schema.Optional(), schema.MaxLength(500)),
 		schema.DecimalField("price", schema.Required()),
 		schema.DecimalField("compare_at_price", schema.Optional()),
+		schema.DecimalField("cost_price", schema.Optional(), schema.MaxDigits(10), schema.DecimalPlaces(2), schema.WriteOnly()),
+		schema.Float32Field("weight_grams", schema.Optional(), schema.MinValue(0)),
+		schema.DateField("released_on", schema.Optional()),
+		schema.Int32Field("view_count", schema.Required(), schema.Default(0), schema.DBDefault("0"), schema.Editable(false)),
 		schema.Int32Field("stock_quantity", schema.Required(), schema.Default(0)),
 		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
 		schema.BoolField("is_featured", schema.Required(), schema.Default(false)),
@@ -350,7 +354,7 @@ func (ProductReview) Fields() []schema.Field {
 		schema.Int64Field("product_id", schema.Required()),
 		schema.Int64Field("customer_id", schema.Required()),
 		schema.Int64Field("order_id", schema.Optional()),
-		schema.Int32Field("rating", schema.Required()),
+		schema.Int32Field("rating", schema.Required(), schema.MinValue(1), schema.MaxValue(5)),
 		schema.StringField("title", schema.Required(), schema.MaxLength(160)),
 		schema.TextField("body", schema.Required()),
 		schema.BoolField("is_verified_purchase", schema.Required(), schema.Default(false)),

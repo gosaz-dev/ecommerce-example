@@ -7,26 +7,27 @@ import (
 	"net/http"
 	"os"
 
-	"github.com/forgego/ecommerce-example/app/accounts"
-	"github.com/forgego/ecommerce-example/app/cart"
-	"github.com/forgego/ecommerce-example/app/catalog"
-	"github.com/forgego/ecommerce-example/app/commerce"
-	"github.com/forgego/ecommerce-example/app/dashboard"
-	"github.com/forgego/ecommerce-example/app/dbsetup"
-	"github.com/forgego/ecommerce-example/app/inventory"
-	"github.com/forgego/ecommerce-example/app/orders"
-	"github.com/forgego/ecommerce-example/app/seeder"
-	"github.com/forgego/ecommerce-example/templates"
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/config"
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/identity"
-	forgelog "github.com/forgego/forge/log"
-	"github.com/forgego/forge/server"
+	"github.com/gosaz-dev/ecommerce-example/app/accounts"
+	"github.com/gosaz-dev/ecommerce-example/app/cart"
+	"github.com/gosaz-dev/ecommerce-example/app/catalog"
+	"github.com/gosaz-dev/ecommerce-example/app/commerce"
+	"github.com/gosaz-dev/ecommerce-example/app/dashboard"
+	dashboardext "github.com/gosaz-dev/ecommerce-example/app/dashboard/extension"
+	"github.com/gosaz-dev/ecommerce-example/app/dbsetup"
+	"github.com/gosaz-dev/ecommerce-example/app/inventory"
+	"github.com/gosaz-dev/ecommerce-example/app/orders"
+	"github.com/gosaz-dev/ecommerce-example/app/seeder"
+	"github.com/gosaz-dev/ecommerce-example/templates"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/config"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/identity"
+	gosazlog "github.com/gosaz-dev/gosaz/log"
+	"github.com/gosaz-dev/gosaz/server"
 )
 
 // OpenDatabase connects to the configured database, falling back to local SQLite
-// when PostgreSQL is unavailable unless FORGE_REQUIRE_POSTGRES=1 is set.
+// when PostgreSQL is unavailable unless GOSAZ_REQUIRE_POSTGRES=1 is set.
 func OpenDatabase(cfg *config.Config) (*db.DB, error) {
 	database, err := db.NewDBFromConfig(cfg)
 	if err == nil {
@@ -37,7 +38,7 @@ func OpenDatabase(cfg *config.Config) (*db.DB, error) {
 	}
 
 	// Fallback to local SQLite for zero-config evaluation when PostgreSQL is not running.
-	if os.Getenv("FORGE_REQUIRE_POSTGRES") == "1" {
+	if os.Getenv("GOSAZ_REQUIRE_POSTGRES") == "1" {
 		return nil, fmt.Errorf("connect postgres: %w", err)
 	}
 	stdlog.Printf("PostgreSQL unavailable (%v); falling back to local SQLite (./ecommerce.sqlite)", err)
@@ -47,16 +48,16 @@ func OpenDatabase(cfg *config.Config) (*db.DB, error) {
 }
 
 // BuildServer wires schema setup, identity, admin, routes, seeding, and dashboard
-// refresh into a ready-to-serve Forge server.
+// refresh into a ready-to-serve Gosaz server.
 func BuildServer(
 	ctx context.Context,
 	cfg *config.Config,
 	settings *config.Settings,
-	logger *forgelog.Logger,
+	logger *gosazlog.Logger,
 	database *db.DB,
 	migrationsRoot string,
 ) (*server.Server, error) {
-	if err := dbsetup.EnsureSchema(ctx, database, migrationsRoot); err != nil {
+	if err := dbsetup.EnsureSchema(ctx, database); err != nil {
 		return nil, fmt.Errorf("ensure schema: %w", err)
 	}
 
@@ -91,29 +92,49 @@ func BuildServer(
 		return nil, fmt.Errorf("register inventory admin: %w", err)
 	}
 
+	ext, err := dashboardext.Extension()
+	if err != nil {
+		return nil, fmt.Errorf("build shop-dashboard extension: %w", err)
+	}
+	if err := adminSite.RegisterExtension(ext); err != nil {
+		return nil, fmt.Errorf("register shop-dashboard extension: %w", err)
+	}
+
 	srv, err := server.NewServer(cfg, settings, logger, server.WithDatabase(database))
 	if err != nil {
 		return nil, fmt.Errorf("new server: %w", err)
 	}
 
+	// Register database health check so /health and /health/ready report DB status
+	srv.Health().RegisterFunc("database", func(ctx context.Context) error {
+		return database.PingContext(ctx)
+	})
+
 	var registerErr error
 	srv.RegisterRoutes(func(router *server.Router) {
-		router.Get("/", func(w http.ResponseWriter, r *http.Request) {
+		// Create a sub-router with CORS and security headers middleware.
+		// chi requires middleware to be added before routes on the same mux;
+		// using a sub-router avoids conflicts with health/metrics routes
+		// already registered by server.NewServer.
+		appRouter := router.With(
+			server.CORS(&server.CORSOptions{
+				AllowedOrigins:   []string{"https://store.example.com"},
+				AllowedMethods:   []string{"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"},
+				AllowedHeaders:   []string{"Accept", "Authorization", "Content-Type"},
+				AllowCredentials: true,
+				MaxAge:           300,
+			}),
+			server.SecureHeaders(server.DefaultSecureHeadersOptions()),
+		)
+
+		appRouter.Get("/", func(w http.ResponseWriter, r *http.Request) {
 			w.Header().Set("Content-Type", "text/html; charset=utf-8")
 			_, _ = w.Write([]byte(templates.StorefrontHTML))
 		})
-		router.Get("/health", func(w http.ResponseWriter, r *http.Request) {
-			if err := database.PingContext(r.Context()); err != nil {
-				http.Error(w, `{"status":"unhealthy"}`, http.StatusServiceUnavailable)
-				return
-			}
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"status":"ok"}`))
-		})
 
-		idSys.RegisterRoutes(router)
+		idSys.RegisterRoutes(appRouter)
 
-		if err := commerce.RegisterAll(router, database, idSys, adminSite); err != nil {
+		if err := commerce.RegisterAll(appRouter, cfg, database, idSys, adminSite); err != nil {
 			registerErr = err
 			return
 		}
