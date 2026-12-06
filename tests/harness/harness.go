@@ -17,21 +17,21 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/forgego/ecommerce-example/app/bootstrap"
-	"github.com/forgego/forge/config"
-	"github.com/forgego/forge/db"
-	"github.com/forgego/forge/identity"
-	forgelog "github.com/forgego/forge/log"
+	"github.com/gosaz-dev/ecommerce-example/app/bootstrap"
+	"github.com/gosaz-dev/gosaz/config"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/identity"
+	gosazlog "github.com/gosaz-dev/gosaz/log"
 )
 
 // Seeded demo users from README.md (auto-seeded on startup by app/seeder).
 const (
 	AdminUsername = "admin"
-	AdminEmail    = "admin@forge-shop.local"
+	AdminEmail    = "admin@gosaz-shop.local"
 	AdminPassword = "Admin123!"
 
 	ManagerUsername = "manager"
-	ManagerEmail    = "manager@forge-shop.local"
+	ManagerEmail    = "manager@gosaz-shop.local"
 	ManagerPassword = "Manager123!"
 
 	AliceUsername = "alice"
@@ -51,25 +51,51 @@ type App struct {
 	Client   *http.Client
 }
 
+const testJWTSecret = "test-jwt-secret-32-bytes-minimum!!"
+const (
+	testSecuritySecret = "test-security-secret-32-bytes-min!!"
+	testSessionSecret  = "test-session-secret-32-bytes-min!!!"
+)
+
 // New boots the full application through bootstrap.BuildServer on a fresh database
 // and serves it via httptest.NewServer, registering cleanup hooks on t.
 //
-// When FORGE_TEST_POSTGRES=1, New creates an isolated forge_test_<hex> database on
+// When GOSAZ_TEST_POSTGRES=1, New creates an isolated gosaz_test_<hex> database on
 // the configured PostgreSQL server and drops it on cleanup. Otherwise it creates a
 // fresh SQLite database inside t.TempDir().
 func New(t testing.TB) *App {
 	t.Helper()
+	return newApp(t, true)
+}
 
+// NewWithoutJWT boots the app with no JWT secret configured.
+func NewWithoutJWT(t testing.TB) *App {
+	t.Helper()
+	return newApp(t, false)
+}
+
+func newApp(t testing.TB, withJWT bool) *App {
+	t.Helper()
 	migrationsRoot, err := locateMigrationsRoot()
 	if err != nil {
 		t.Fatalf("locate migrations root: %v", err)
 	}
 
 	cfg := config.NewConfig()
+	// Pass secrets through config (not env) so parallel tests do not race on
+	// process-wide environment variables and t.Setenv is never used.
+	cfg.Set("security.secret_key", testSecuritySecret)
+	cfg.Set("security.session_secret", testSessionSecret)
 	cfg.Set("security.csrf_exempt_paths", []string{"/admin/api", "/api"})
+	if withJWT {
+		cfg.Set("security.jwt_secret", testJWTSecret)
+	} else {
+		// Explicit empty value overrides any ambient GOSAZ_SECURITY_JWT_SECRET.
+		cfg.Set("security.jwt_secret", "")
+	}
 
 	var database *db.DB
-	if os.Getenv("FORGE_TEST_POSTGRES") == "1" {
+	if os.Getenv("GOSAZ_TEST_POSTGRES") == "1" {
 		database = openFreshPostgres(t, cfg)
 	} else {
 		database = openFreshSQLite(t, cfg)
@@ -79,7 +105,7 @@ func New(t testing.TB) *App {
 	settings.Admin.Enabled = true
 	settings.Admin.Path = "/admin"
 
-	logger, err := forgelog.NewLogger(true)
+	logger, err := gosazlog.NewLogger(true)
 	if err != nil {
 		t.Fatalf("create logger: %v", err)
 	}
@@ -226,21 +252,21 @@ func openFreshSQLite(t testing.TB, cfg *config.Config) *db.DB {
 func openFreshPostgres(t testing.TB, cfg *config.Config) *db.DB {
 	t.Helper()
 
-	host := envOrDefault("FORGE_DATABASE_HOST", "localhost")
-	portStr := envOrDefault("FORGE_DATABASE_PORT", "5432")
+	host := envOrDefault("GOSAZ_DATABASE_HOST", "localhost")
+	portStr := envOrDefault("GOSAZ_DATABASE_PORT", "5432")
 	port, err := strconv.Atoi(portStr)
 	if err != nil {
-		t.Fatalf("invalid FORGE_DATABASE_PORT %q: %v", portStr, err)
+		t.Fatalf("invalid GOSAZ_DATABASE_PORT %q: %v", portStr, err)
 	}
-	user := envOrDefault("FORGE_DATABASE_USER", "postgres")
-	password := os.Getenv("FORGE_DATABASE_PASSWORD")
-	sslmode := envOrDefault("FORGE_DATABASE_SSLMODE", "disable")
+	user := envOrDefault("GOSAZ_DATABASE_USER", "postgres")
+	password := os.Getenv("GOSAZ_DATABASE_PASSWORD")
+	sslmode := envOrDefault("GOSAZ_DATABASE_SSLMODE", "disable")
 
 	var randBytes [8]byte
 	if _, err := rand.Read(randBytes[:]); err != nil {
 		t.Fatalf("generate random database suffix: %v", err)
 	}
-	dbName := "forge_test_" + hex.EncodeToString(randBytes[:])
+	dbName := "gosaz_test_" + hex.EncodeToString(randBytes[:])
 
 	adminCfg := config.NewConfig()
 	adminCfg.Set("database.driver", "postgres")

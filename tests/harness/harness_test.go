@@ -5,7 +5,7 @@ import (
 	"net/http"
 	"testing"
 
-	"github.com/forgego/ecommerce-example/tests/harness"
+	"github.com/gosaz-dev/ecommerce-example/tests/harness"
 )
 
 func TestHarnessBoots(t *testing.T) {
@@ -15,12 +15,16 @@ func TestHarnessBoots(t *testing.T) {
 	if resp.StatusCode != http.StatusOK {
 		t.Fatalf("GET /health status = %d, want %d (body=%s)", resp.StatusCode, http.StatusOK, string(body))
 	}
-	var health map[string]string
+	var health map[string]any
 	if err := json.Unmarshal(body, &health); err != nil {
 		t.Fatalf("decode /health response: %v (body=%s)", err, string(body))
 	}
-	if health["status"] != "ok" {
-		t.Fatalf("GET /health status field = %q, want %q", health["status"], "ok")
+	if health["status"] != "healthy" {
+		t.Fatalf("GET /health status field = %v, want %q", health["status"], "healthy")
+	}
+	checks, _ := health["checks"].(map[string]any)
+	if checks["database"] != "healthy" {
+		t.Fatalf("GET /health checks.database = %v, want %q", checks["database"], "healthy")
 	}
 
 	token := app.Login(t, harness.AdminEmail, harness.AdminPassword)
@@ -52,10 +56,10 @@ func TestHarnessFreshDatabasePerCall(t *testing.T) {
 }
 
 func TestHarnessParallel(t *testing.T) {
+	t.Parallel()
 	for _, name := range []string{"instance_a", "instance_b"} {
 		t.Run(name, func(t *testing.T) {
 			t.Parallel()
-
 			app := harness.New(t)
 
 			resp, body := app.DoJSON(t, http.MethodGet, "/health", "", nil, nil)

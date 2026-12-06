@@ -71,14 +71,14 @@ func TestEveryFeatureCovered(t *testing.T) {
 	summaries, totalCovered, totalWaived, totalMissing := summarizeCoverage(entries, covered, waivers)
 	report := renderMarkdownReport(summaries, len(entries), totalCovered, totalWaived, totalMissing)
 
-	if os.Getenv("FORGE_COVERAGE_REPORT") == "1" {
+	if os.Getenv("GOSAZ_COVERAGE_REPORT") == "1" {
 		reportPath := filepath.Join(catalogDir, "coverage.md")
 		if err := os.WriteFile(reportPath, []byte(report), 0o644); err != nil {
 			t.Fatalf("write coverage report %s: %v", reportPath, err)
 		}
 	}
 
-	if totalMissing > 0 && os.Getenv("FORGE_COVERAGE_STRICT") == "1" {
+	if totalMissing > 0 && os.Getenv("GOSAZ_COVERAGE_STRICT") == "1" {
 		t.Fatalf("feature coverage incomplete (%d/%d missing)\n\n%s", totalMissing, len(entries), report)
 	}
 
