@@ -4,13 +4,16 @@ import (
 	"context"
 	"time"
 
-	"github.com/forgego/forge/admin"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/gosaz/admin"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// RegisterAdmin registers Order, OrderItem, and Payment with the Forge admin site.
-func RegisterAdmin() error {
-	if _, err := admin.Register(&admin.Config[Order]{
+// RegisterAdmin registers Order, OrderItem, and Payment with the given Gosaz admin site.
+func RegisterAdmin(site *admin.Site) error {
+	var orderAdmin *admin.Admin[Order]
+	var err error
+	orderAdmin, err = admin.RegisterWithSite(site, &admin.Config[Order]{
+		Group: "Sales",
 		ListDisplay: []admin.Field{
 			OrderFieldsInstance.Id,
 			OrderFieldsInstance.OrderNumber,
@@ -23,11 +26,14 @@ func RegisterAdmin() error {
 		ListDisplayLinks: []admin.Field{OrderFieldsInstance.Id, OrderFieldsInstance.OrderNumber},
 		ListFilter:       []admin.Field{OrderFieldsInstance.Status, OrderFieldsInstance.PaymentStatus},
 		SearchFields:     []admin.Field{OrderFieldsInstance.OrderNumber, OrderFieldsInstance.CustomerEmail, OrderFieldsInstance.TrackingNumber},
-		ReadOnlyFields:   []string{"order_number", "subtotal", "discount_amount", "tax_amount", "shipping_amount", "total", "created_at", "updated_at"},
+		ReadOnlyFields:   []string{"public_id", "order_number", "subtotal", "discount_amount", "tax_amount", "shipping_amount", "total", "created_at", "updated_at"},
 		Ordering:         []admin.Field{OrderFieldsInstance.CreatedAt.Desc()},
 		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[Order], user interface{}, obj *Order) bool {
-			// Orders are financial records; disallow deletion in admin.
-			return false
+			// Orders are financial records; only pending orders may be deleted.
+			return obj != nil && obj.Status == "pending"
+		},
+		HasChangePermission: func(ctx context.Context, _ *admin.Admin[Order], user interface{}, obj *Order) bool {
+			return user != nil
 		},
 		Actions: []admin.Action[Order]{
 			{
@@ -39,7 +45,7 @@ func RegisterAdmin() error {
 						if o.Status == "cancelled" || o.Status == "refunded" {
 							continue
 						}
-						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+						if err := orderAdmin.Manager().UpdateFields(ctx, o.Id, orm.UpdateMap{
 							"status":     "shipped",
 							"shipped_at": now,
 						}); err != nil {
@@ -55,7 +61,7 @@ func RegisterAdmin() error {
 				Handler: func(ctx context.Context, objs []*Order) error {
 					now := time.Now().UTC()
 					for _, o := range objs {
-						if err := OrderObjects.UpdateFields(ctx, o.Id, orm.UpdateMap{
+						if err := orderAdmin.Manager().UpdateFields(ctx, o.Id, orm.UpdateMap{
 							"status":       "delivered",
 							"delivered_at": now,
 						}); err != nil {
@@ -66,11 +72,12 @@ func RegisterAdmin() error {
 				},
 			},
 		},
-	}); err != nil {
+	})
+	if err != nil {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[OrderItem]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[OrderItem]{
 		ListDisplay: []admin.Field{
 			OrderItemFieldsInstance.Id,
 			OrderItemFieldsInstance.OrderId,
@@ -85,7 +92,7 @@ func RegisterAdmin() error {
 		return err
 	}
 
-	if _, err := admin.Register(&admin.Config[Payment]{
+	if _, err := admin.RegisterWithSite(site, &admin.Config[Payment]{
 		ListDisplay: []admin.Field{
 			PaymentFieldsInstance.Id,
 			PaymentFieldsInstance.OrderId,

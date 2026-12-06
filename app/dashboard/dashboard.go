@@ -4,22 +4,44 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/forgego/ecommerce-example/app/accounts"
-	"github.com/forgego/ecommerce-example/app/catalog"
-	"github.com/forgego/ecommerce-example/app/orders"
-	"github.com/forgego/forge/admin/components"
-	"github.com/forgego/forge/admin/core"
-	"github.com/forgego/forge/orm"
+	"github.com/gosaz-dev/ecommerce-example/app/accounts"
+	"github.com/gosaz-dev/ecommerce-example/app/catalog"
+	"github.com/gosaz-dev/ecommerce-example/app/orders"
+	"github.com/gosaz-dev/gosaz/admin/components"
+	"github.com/gosaz-dev/gosaz/admin/core"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/orm"
 )
 
-// Refresh queries live ORM aggregates and updates the Forge Admin dashboard.
+// Refresh queries live ORM aggregates and updates the Gosaz Admin dashboard.
 func Refresh(ctx context.Context) {
+	RefreshWithDB(ctx, nil)
+}
+
+// RefreshWithDB queries live ORM aggregates against database (or package-global
+// managers when database is nil) and updates the Gosaz Admin dashboard.
+func RefreshWithDB(ctx context.Context, database *db.DB) {
+	orderMgr := orders.OrderObjects
+	productMgr := catalog.ProductObjects
+	customerMgr := accounts.CustomerProfileObjects
+	if database != nil {
+		if m, err := orm.NewManagerWithDB[orders.Order]("orders", database); err == nil {
+			orderMgr = m
+		}
+		if m, err := orm.NewManagerWithDB[catalog.Product]("products", database); err == nil {
+			productMgr = m
+		}
+		if m, err := orm.NewManagerWithDB[accounts.CustomerProfile]("customer_profiles", database); err == nil {
+			customerMgr = m
+		}
+	}
+
 	var totalRevenue float64
 	var totalOrders int64
 	var avgOrder float64
 
-	if orders.OrderObjects.Database() != nil {
-		paidQS := orders.OrderObjects.Exclude(orders.OrderFieldsInstance.Status.Eq("cancelled"))
+	if orderMgr.Database() != nil {
+		paidQS := orderMgr.Exclude(orders.OrderFieldsInstance.Status.Eq("cancelled"))
 		if agg, err := orm.AggregateValues(ctx, paidQS, orm.Count("id")); err == nil {
 			if v, ok := agg["count"].(int64); ok {
 				totalOrders = v
@@ -35,25 +57,25 @@ func Refresh(ctx context.Context) {
 
 	var activeProducts int64
 	var lowStockCount int64
-	if catalog.ProductObjects.Database() != nil {
-		if qs, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true)); err == nil {
+	if productMgr.Database() != nil {
+		if qs, err := productMgr.Filter(catalog.ProductFieldsInstance.IsActive.Eq(true)); err == nil {
 			activeProducts, _ = qs.Count(ctx)
 		}
-		if qs, err := catalog.ProductObjects.Filter(catalog.ProductFieldsInstance.StockQuantity.Lte(5)); err == nil {
+		if qs, err := productMgr.Filter(catalog.ProductFieldsInstance.StockQuantity.Lte(5)); err == nil {
 			lowStockCount, _ = qs.Count(ctx)
 		}
 	}
 
 	var customerCount int64
-	if accounts.CustomerProfileObjects.Database() != nil {
-		customerCount, _ = accounts.CustomerProfileObjects.QuerySet().Count(ctx)
+	if customerMgr.Database() != nil {
+		customerCount, _ = customerMgr.QuerySet().Count(ctx)
 	}
 
 	statusBreakdown := []map[string]interface{}{}
 	for _, st := range []string{"pending", "paid", "processing", "shipped", "delivered", "cancelled"} {
 		var c int64
-		if orders.OrderObjects.Database() != nil {
-			if qs, err := orders.OrderObjects.Filter(orders.OrderFieldsInstance.Status.Eq(st)); err == nil {
+		if orderMgr.Database() != nil {
+			if qs, err := orderMgr.Filter(orders.OrderFieldsInstance.Status.Eq(st)); err == nil {
 				c, _ = qs.Count(ctx)
 			}
 		}
@@ -61,7 +83,7 @@ func Refresh(ctx context.Context) {
 	}
 
 	core.SetDashboard(core.DashboardConfig{
-		Title: "Forge Commerce Overview",
+		Title: "Gosaz Commerce Overview",
 		Layout: components.Grid(4).WithChildren(
 			components.Stats("Gross Revenue", fmt.Sprintf("$%.2f", totalRevenue), fmt.Sprintf("%d orders", totalOrders)).
 				WithColSpan(1),

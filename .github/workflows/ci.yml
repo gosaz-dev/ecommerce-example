@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  sqlite:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install saz CLI
+        run: |
+          go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
+          saz version
+
+      - name: Vet
+        run: go vet ./...
+
+      - name: Test (SQLite)
+        run: go test -race -count=1 -timeout 1200s ./...
+
+      - name: Feature coverage matrix
+        run: |
+          GOSAZ_COVERAGE_REPORT=1 go test -count=1 -run TestEveryFeatureCovered ./tests/catalog/
+          cat tests/catalog/coverage.md >> "$GITHUB_STEP_SUMMARY"
+
+  postgres:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=5s
+          --health-timeout=5s
+          --health-retries=10
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+
+      - name: Install saz CLI
+        run: |
+          go install github.com/gosaz-dev/gosaz/cmd/saz@$(go list -m -f '{{.Version}}' github.com/gosaz-dev/gosaz)
+          saz version
+
+      - name: Test (PostgreSQL)
+        env:
+          GOSAZ_TEST_POSTGRES: "1"
+          GOSAZ_DATABASE_HOST: localhost
+          GOSAZ_DATABASE_PORT: "5432"
+          GOSAZ_DATABASE_USER: postgres
+          GOSAZ_DATABASE_PASSWORD: postgres
+          GOSAZ_DATABASE_SSLMODE: disable
+        run: go test -race -count=1 -p 2 -timeout 1200s ./...

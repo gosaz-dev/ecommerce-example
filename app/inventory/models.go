@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/forgego/forge/schema"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // InventoryLog records an immutable ledger of every stock change.

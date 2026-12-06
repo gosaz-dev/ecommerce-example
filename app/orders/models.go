@@ -5,7 +5,8 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/forgego/forge/schema"
+	"github.com/google/uuid"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // Order represents a completed customer checkout and fulfillment lifecycle.
@@ -16,17 +17,26 @@ type Order struct {
 func (Order) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.UUIDField("public_id", schema.Editable(false)),
 		schema.StringField("order_number", schema.Required(), schema.MaxLength(40), schema.Unique()),
 		schema.Int64Field("customer_id", schema.Required()),
 		schema.Int64Field("coupon_id", schema.Optional()),
-		schema.StringField("customer_email", schema.Required(), schema.MaxLength(255)),
+		schema.EmailField("customer_email", schema.Required(), schema.MaxLength(255)),
 		schema.JSONField("shipping_snapshot", schema.Optional()),
 		schema.DecimalField("subtotal", schema.Required()),
 		schema.DecimalField("discount_amount", schema.Required(), schema.Default(0.0)),
 		schema.DecimalField("tax_amount", schema.Required(), schema.Default(0.0)),
 		schema.DecimalField("shipping_amount", schema.Required(), schema.Default(0.0)),
 		schema.DecimalField("total", schema.Required()),
-		schema.StringField("status", schema.Required(), schema.MaxLength(24), schema.Default("pending")),
+		schema.StringField("status", schema.Required(), schema.MaxLength(24), schema.Default("pending"), schema.ChoicesFromPairsOpts(
+			"pending", "Pending",
+			"paid", "Paid",
+			"processing", "Processing",
+			"shipped", "Shipped",
+			"delivered", "Delivered",
+			"cancelled", "Cancelled",
+			"refunded", "Refunded",
+		)),
 		schema.StringField("payment_status", schema.Required(), schema.MaxLength(24), schema.Default("pending")),
 		schema.StringField("tracking_number", schema.Optional(), schema.MaxLength(100)),
 		schema.StringField("carrier", schema.Optional(), schema.MaxLength(64)),
@@ -45,9 +55,12 @@ func (Order) Meta() schema.Meta {
 		VerboseName:       "Order",
 		VerboseNamePlural: "Orders",
 		OrderBy:           []string{"-created_at"},
+		TableComment:      "Customer orders",
 		Indexes: []schema.Index{
 			{Name: "idx_orders_customer", Fields: []string{"customer_id"}},
 			{Name: "idx_orders_status", Fields: []string{"status"}},
+			schema.IndexOn("idx_orders_status_created_at", "status", "created_at"),
+			schema.UniqueIndexOn("idx_orders_public_id", "public_id"),
 		},
 	}
 }
@@ -56,6 +69,16 @@ func (Order) Relations() []schema.Relation { return nil }
 
 func (Order) Hooks() *schema.ModelHooks {
 	return schema.NewModelHooks().
+		WithBeforeSave(func(ctx context.Context, instance interface{}) error {
+			o, ok := instance.(*Order)
+			if !ok {
+				return nil
+			}
+			if o.PublicId == "" {
+				o.PublicId = uuid.NewString()
+			}
+			return nil
+		}).
 		WithBeforeCreate(func(ctx context.Context, instance interface{}) error {
 			o, ok := instance.(*Order)
 			if !ok {

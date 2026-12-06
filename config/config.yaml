@@ -1,3 +1,9 @@
+app:
+  name: "gosaz-shop"
+  env: development
+  debug: false
+  version: "0.1.0"
+
 database:
   driver: postgres
   host: localhost
@@ -13,16 +19,39 @@ server:
   read_timeout: 30
   write_timeout: 30
   graceful_timeout: 10
+  metrics_enabled: true
+  info_endpoint: true
+  max_request_size: 1048576  # 1 MiB request body limit
 
 admin:
   enabled: true
   path: /admin
 
+identity:
+  enabled: true
+
 logging:
   level: info
-  format: console
+  format: json
+  outputs:
+    - type: console
+      enabled: true
 
 security:
   csrf_exempt_paths:
     - /admin/api
     - /api
+  csrf_trusted_origins:
+    - "https://store.example.com"
+
+errors:
+  problem_details:
+    type_base_url: "https://shop.example.com/problems"
+  request_id:
+    header_name: "X-Request-ID"
+    generate_if_missing: true
+    include_in_response: true
+  sanitization:
+    hide_database_errors: true
+    hide_stack_traces: true
+    redact_pii: true

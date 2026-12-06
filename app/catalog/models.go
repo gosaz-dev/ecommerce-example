@@ -7,9 +7,30 @@ import (
 	"strings"
 	"time"
 
-	"github.com/forgego/forge/orm"
-	"github.com/forgego/forge/schema"
+	"github.com/gosaz-dev/gosaz/db"
+	"github.com/gosaz-dev/gosaz/orm"
+	"github.com/gosaz-dev/gosaz/schema"
 )
+
+type dbContextKey struct{}
+
+// WithDB attaches database to ctx so model hooks run against that specific
+// database instead of package-global managers.
+func WithDB(ctx context.Context, database *db.DB) context.Context {
+	if database == nil {
+		return ctx
+	}
+	return context.WithValue(ctx, dbContextKey{}, database)
+}
+
+// DBFromContext returns the database attached by WithDB, or nil if unset.
+func DBFromContext(ctx context.Context) *db.DB {
+	if ctx == nil {
+		return nil
+	}
+	database, _ := ctx.Value(dbContextKey{}).(*db.DB)
+	return database
+}
 
 var nonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
 
@@ -31,7 +52,7 @@ func (Category) Fields() []schema.Field {
 		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
 		schema.StringField("slug", schema.Required(), schema.MaxLength(140), schema.Unique()),
 		schema.TextField("description", schema.Optional()),
-		schema.StringField("image_url", schema.Optional(), schema.MaxLength(500)),
+		schema.URLField("image_url", schema.Optional(), schema.MaxLength(500)),
 		schema.Int32Field("sort_order", schema.Required(), schema.Default(0)),
 		schema.Int32Field("level", schema.Required(), schema.Default(0)),
 		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
@@ -75,10 +96,18 @@ func (Category) Hooks() *schema.ModelHooks {
 			} else {
 				c.Slug = slugify(c.Slug)
 			}
-			if c.ParentId > 0 && CategoryObjects.Database() != nil {
-				if qs, err := CategoryObjects.Filter(CategoryFieldsInstance.Id.Eq(c.ParentId)); err == nil {
-					if parent, err := qs.Get(ctx); err == nil && parent != nil {
-						c.Level = parent.Level + 1
+			if c.ParentId > 0 {
+				var catMgr *orm.Manager[Category]
+				if database := DBFromContext(ctx); database != nil {
+					catMgr, _ = orm.NewManagerWithDB[Category]("categories", database)
+				} else if CategoryObjects.Database() != nil {
+					catMgr = CategoryObjects
+				}
+				if catMgr != nil {
+					if qs, err := catMgr.Filter(CategoryFieldsInstance.Id.Eq(c.ParentId)); err == nil {
+						if parent, err := qs.Get(ctx); err == nil && parent != nil {
+							c.Level = parent.Level + 1
+						}
 					}
 				}
 			}
@@ -96,7 +125,7 @@ func (Tag) Fields() []schema.Field {
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
 		schema.StringField("name", schema.Required(), schema.MaxLength(64)),
 		schema.StringField("slug", schema.Required(), schema.MaxLength(80), schema.Unique()),
-		schema.StringField("color", schema.Required(), schema.MaxLength(16), schema.Default("#2563eb")),
+		schema.StringField("color", schema.Required(), schema.MaxLength(16), schema.MinLength(4), schema.Default("#2563eb")),
 	}
 }
 
@@ -177,6 +206,10 @@ func (Product) Fields() []schema.Field {
 		schema.StringField("image_url", schema.Optional(), schema.MaxLength(500)),
 		schema.DecimalField("price", schema.Required()),
 		schema.DecimalField("compare_at_price", schema.Optional()),
+		schema.DecimalField("cost_price", schema.Optional(), schema.MaxDigits(10), schema.DecimalPlaces(2), schema.WriteOnly()),
+		schema.Float32Field("weight_grams", schema.Optional(), schema.MinValue(0)),
+		schema.DateField("released_on", schema.Optional()),
+		schema.Int32Field("view_count", schema.Required(), schema.Default(0), schema.DBDefault("0"), schema.Editable(false)),
 		schema.Int32Field("stock_quantity", schema.Required(), schema.Default(0)),
 		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
 		schema.BoolField("is_featured", schema.Required(), schema.Default(false)),
@@ -321,7 +354,7 @@ func (ProductReview) Fields() []schema.Field {
 		schema.Int64Field("product_id", schema.Required()),
 		schema.Int64Field("customer_id", schema.Required()),
 		schema.Int64Field("order_id", schema.Optional()),
-		schema.Int32Field("rating", schema.Required()),
+		schema.Int32Field("rating", schema.Required(), schema.MinValue(1), schema.MaxValue(5)),
 		schema.StringField("title", schema.Required(), schema.MaxLength(160)),
 		schema.TextField("body", schema.Required()),
 		schema.BoolField("is_verified_purchase", schema.Required(), schema.Default(false)),
@@ -384,14 +417,26 @@ func (ProductReview) Hooks() *schema.ModelHooks {
 		}).
 		WithAfterSave(func(ctx context.Context, instance interface{}) error {
 			r, ok := instance.(*ProductReview)
-			if !ok || ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
+			if !ok {
+				return nil
+			}
+			if database := DBFromContext(ctx); database != nil {
+				return RecomputeProductRatingWithDB(ctx, database, r.ProductId)
+			}
+			if ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
 				return nil
 			}
 			return RecomputeProductRating(ctx, r.ProductId)
 		}).
 		WithAfterDelete(func(ctx context.Context, instance interface{}) error {
 			r, ok := instance.(*ProductReview)
-			if !ok || ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
+			if !ok {
+				return nil
+			}
+			if database := DBFromContext(ctx); database != nil {
+				return RecomputeProductRatingWithDB(ctx, database, r.ProductId)
+			}
+			if ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
 				return nil
 			}
 			return RecomputeProductRating(ctx, r.ProductId)
@@ -400,7 +445,35 @@ func (ProductReview) Hooks() *schema.ModelHooks {
 
 // RecomputeProductRating recalculates rating_count and rating_average using orm.AggregateValues.
 func RecomputeProductRating(ctx context.Context, productID int64) error {
-	qs, err := ProductReviewObjects.Filter(
+	if database := DBFromContext(ctx); database != nil {
+		return RecomputeProductRatingWithDB(ctx, database, productID)
+	}
+	return recomputeProductRatingWithManagers(ctx, ProductReviewObjects, ProductObjects, productID)
+}
+
+// RecomputeProductRatingWithDB recalculates rating_count and rating_average against database.
+func RecomputeProductRatingWithDB(ctx context.Context, database *db.DB, productID int64) error {
+	if database == nil {
+		return nil
+	}
+	reviewMgr, err := orm.NewManagerWithDB[ProductReview]("product_reviews", database)
+	if err != nil {
+		return err
+	}
+	productMgr, err := orm.NewManagerWithDB[Product]("products", database)
+	if err != nil {
+		return err
+	}
+	return recomputeProductRatingWithManagers(ctx, reviewMgr, productMgr, productID)
+}
+
+func recomputeProductRatingWithManagers(
+	ctx context.Context,
+	reviewMgr *orm.Manager[ProductReview],
+	productMgr *orm.Manager[Product],
+	productID int64,
+) error {
+	qs, err := reviewMgr.Filter(
 		orm.And(
 			ProductReviewFieldsInstance.ProductId.Eq(productID),
 			ProductReviewFieldsInstance.Status.Eq("approved"),
@@ -421,7 +494,7 @@ func RecomputeProductRating(ctx context.Context, productID int64) error {
 	if v, ok := agg["avg"].(float64); ok {
 		avg = v
 	}
-	return ProductObjects.UpdateFields(ctx, productID, orm.UpdateMap{
+	return productMgr.UpdateFields(ctx, productID, orm.UpdateMap{
 		"rating_count":   cnt,
 		"rating_average": avg,
 	})

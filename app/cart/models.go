@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/forgego/forge/schema"
+	"github.com/gosaz-dev/gosaz/schema"
 )
 
 // Coupon defines promotional discount codes applied to carts and orders.

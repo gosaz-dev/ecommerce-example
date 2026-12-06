@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Forge Commerce — Reference Storefront</title>
+  <title>Gosaz Commerce — Reference Storefront</title>
   <style>
     :root {
       --bg: #f8fafc;
@@ -290,8 +290,8 @@
   <header>
     <div class="nav">
       <div class="brand">
-        <span class="brand-badge">FORGE</span>
-        <span>Forge Commerce</span>
+        <span class="brand-badge">GOSAZ</span>
+        <span>Gosaz Commerce</span>
       </div>
       <div class="nav-actions">
         <span id="userBadge" class="pill">Guest</span>
@@ -308,10 +308,10 @@
         <strong>Quick Demo Login:</strong>
         <button class="btn btn-sm" onclick="demoLogin('alice@example.com','Customer123!')">Alice (VIP Customer)</button>
         <button class="btn btn-sm" onclick="demoLogin('bob@example.com','Customer123!')">Bob (Customer)</button>
-        <button class="btn btn-sm" onclick="demoLogin('admin@forge-shop.local','Admin123!')">Admin (Staff)</button>
+        <button class="btn btn-sm" onclick="demoLogin('admin@gosaz-shop.local','Admin123!')">Admin (Staff)</button>
       </div>
       <div>
-        Coupons: <code>FORGE20</code> (20% off) · <code>SAVE25</code> ($25 off $100+) · <code>FREESHIP</code>
+        Coupons: <code>GOSAZ20</code> (20% off) · <code>SAVE25</code> ($25 off $100+) · <code>FREESHIP</code>
       </div>
     </div>
   </div>
@@ -360,7 +360,7 @@
       <div id="cartItems" style="flex:1;display:flex;flex-direction:column;gap:10px;"></div>
       <div style="border-top:1px solid var(--border);padding-top:12px;">
         <div style="display:flex;gap:8px;margin-bottom:12px;">
-          <input id="couponInput" placeholder="Coupon code (e.g. FORGE20)" />
+          <input id="couponInput" placeholder="Coupon code (e.g. GOSAZ20)" />
           <button class="btn" onclick="applyCoupon()">Apply</button>
         </div>
         <div id="cartTotals" style="font-size:0.9rem;display:grid;gap:4px;"></div>
@@ -412,7 +412,7 @@
   <div id="toast" class="toast"></div>
 
   <script>
-    let authToken = localStorage.getItem('forge_token') || '';
+    let authToken = localStorage.getItem('gosaz_token') || '';
     let currentUser = null;
     let searchTimer = null;
 
@@ -662,7 +662,7 @@
       const d = await res.json();
       if (!res.ok) return showToast(d.error || 'Login failed');
       authToken = d.session_key || '';
-      localStorage.setItem('forge_token', authToken);
+      localStorage.setItem('gosaz_token', authToken);
       await refreshMe();
       await loadCart();
       if (document.getElementById('accountView').style.display === 'block') await loadAccount();
@@ -680,7 +680,7 @@
       const res = await fetch('/api/auth/me', { headers: headers() });
       if (!res.ok) {
         authToken = '';
-        localStorage.removeItem('forge_token');
+        localStorage.removeItem('gosaz_token');
         return refreshMe();
       }
       currentUser = await res.json();
@@ -688,7 +688,7 @@
       document.getElementById('authBtn').textContent = 'Sign Out';
       document.getElementById('authBtn').onclick = () => {
         authToken = '';
-        localStorage.removeItem('forge_token');
+        localStorage.removeItem('gosaz_token');
         refreshMe();
         loadCart();
       };
