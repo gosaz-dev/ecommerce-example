@@ -13,11 +13,7 @@ import (
 	gosazlog "github.com/gosaz-dev/gosaz/log"
 )
 
-//go:generate saz generate --api --models ./app/accounts --output ./app/accounts
-//go:generate saz generate --api --models ./app/catalog --output ./app/catalog
-//go:generate saz generate --api --models ./app/cart --output ./app/cart
-//go:generate saz generate --api --models ./app/orders --output ./app/orders
-//go:generate saz generate --api --models ./app/inventory --output ./app/inventory
+//go:generate saz generate
 
 func main() {
 	cfg := config.NewConfig()

@@ -37,7 +37,7 @@ func (Item) Hooks() *schema.ModelHooks { return nil }
 		t.Fatal(err)
 	}
 
-	out, err := runSazCmd(t, dir, os.Environ(), "generate", "--models", ".", "--output", ".", "--api")
+	out, err := runSazCmd(t, dir, os.Environ(), "generate", "--models", ".")
 	if err != nil {
 		t.Fatalf("baseline saz generate --api failed: %v\n%s", err, out)
 	}
@@ -45,8 +45,8 @@ func (Item) Hooks() *schema.ModelHooks { return nil }
 	if err != nil {
 		t.Fatalf("read baseline gen.go: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(dir, "api_gen.go")); err != nil {
-		t.Fatalf("baseline api_gen.go missing: %v", err)
+	if _, err := os.Stat(filepath.Join(dir, "api.go")); err != nil {
+		t.Fatalf("baseline api.go missing: %v", err)
 	}
 
 	// Change the model so a successful regenerate would write different content.
@@ -59,23 +59,23 @@ func (Item) Hooks() *schema.ModelHooks { return nil }
 		t.Fatal(err)
 	}
 
-	// Make api_gen.go un-replaceable: remove it and create a directory with that name.
-	if err := os.Remove(filepath.Join(dir, "api_gen.go")); err != nil {
+	// Make api.go un-replaceable: remove it and create a directory with that name.
+	if err := os.Remove(filepath.Join(dir, "api.go")); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.Mkdir(filepath.Join(dir, "api_gen.go"), 0o755); err != nil {
+	if err := os.Mkdir(filepath.Join(dir, "api.go"), 0o755); err != nil {
 		t.Fatal(err)
 	}
-	if err := os.WriteFile(filepath.Join(dir, "api_gen.go", "keep.txt"), []byte("blocker"), 0o644); err != nil {
+	if err := os.WriteFile(filepath.Join(dir, "api.go", "keep.txt"), []byte("blocker"), 0o644); err != nil {
 		t.Fatal(err)
 	}
 
-	out, err = runSazCmd(t, dir, os.Environ(), "generate", "--models", ".", "--output", ".", "--api")
+	out, err = runSazCmd(t, dir, os.Environ(), "generate", "--models", ".")
 	if err == nil {
-		t.Fatalf("expected saz generate to fail when api_gen.go target is un-replaceable, got success:\n%s", out)
+		t.Fatalf("expected saz generate to fail when api.go target is un-replaceable, got success:\n%s", out)
 	}
-	if !strings.Contains(out, "api_gen.go") {
-		t.Fatalf("expected failure output to mention api_gen.go, got:\n%s", out)
+	if !strings.Contains(out, "api.go") {
+		t.Fatalf("expected failure output to mention api.go, got:\n%s", out)
 	}
 
 	genAfter, err := os.ReadFile(filepath.Join(dir, "gen.go"))
@@ -83,14 +83,14 @@ func (Item) Hooks() *schema.ModelHooks { return nil }
 		t.Fatalf("read gen.go after failed generate: %v", err)
 	}
 	if string(genAfter) != string(genBefore) {
-		t.Fatalf("saz generate did not roll back gen.go after api_gen.go replacement failure")
+		t.Fatalf("saz generate did not roll back gen.go after api.go replacement failure")
 	}
 
 	// Prove rollback was not vacuous: the model change must produce different gen.go.
-	if err := os.RemoveAll(filepath.Join(dir, "api_gen.go")); err != nil {
+	if err := os.RemoveAll(filepath.Join(dir, "api.go")); err != nil {
 		t.Fatal(err)
 	}
-	out, err = runSazCmd(t, dir, os.Environ(), "generate", "--models", ".", "--output", ".", "--api")
+	out, err = runSazCmd(t, dir, os.Environ(), "generate", "--models", ".")
 	if err != nil {
 		t.Fatalf("saz generate after removing blocker failed: %v\n%s", err, out)
 	}

@@ -71,7 +71,7 @@ func (Widget) Relations() []schema.Relation { return nil }
 func (Widget) Hooks() *schema.ModelHooks { return nil }
 `
 	dir := writeTempModel(t, "models.go", src)
-	out, err := runSazGenerate(t, dir, "--models", ".", "--output", ".")
+	out, err := runSazGenerate(t, dir, "--models", ".", "--no-api", "--strict=false")
 	// warning expected; command may still succeed
 	combined := strings.ToLower(out)
 	if !strings.Contains(combined, "warn") && !strings.Contains(combined, "extra") {
@@ -109,7 +109,7 @@ func (Good) Relations() []schema.Relation { return nil }
 func (Good) Hooks() *schema.ModelHooks   { return nil }
 `
 	dir := writeTempModel(t, "models.go", good)
-	out, err := runSazGenerate(t, dir, "--models", ".", "--output", ".", "--api")
+	out, err := runSazGenerate(t, dir, "--models", ".")
 	if err != nil {
 		t.Fatalf("value-embedded ID holder control should be accepted: %v\n%s", err, out)
 	}
@@ -137,7 +137,7 @@ func (Bad) Relations() []schema.Relation { return nil }
 func (Bad) Hooks() *schema.ModelHooks   { return nil }
 `
 	dir2 := writeTempModel(t, "models.go", bad)
-	out2, err2 := runSazGenerate(t, dir2, "--models", ".", "--output", ".", "--api")
+	out2, err2 := runSazGenerate(t, dir2, "--models", ".")
 	if err2 == nil {
 		// Correctly-shaped variant was still accepted — report exact output.
 		t.Fatalf("expected saz generate to reject pointer-embedded ID holder, got success:\n%s", out2)
@@ -169,7 +169,7 @@ func (Dyn) Relations() []schema.Relation { return nil }
 func (Dyn) Hooks() *schema.ModelHooks { return nil }
 `
 	dir := writeTempModel(t, "models.go", src)
-	out, err := runSazGenerate(t, dir, "--models", ".", "--output", ".", "--strict")
+	out, err := runSazGenerate(t, dir, "--models", ".", "--strict")
 	if err == nil {
 		t.Fatalf("expected --strict to fail on unsupported expression:\n%s", out)
 	}
@@ -203,7 +203,7 @@ func (BadPK) Relations() []schema.Relation { return nil }
 func (BadPK) Hooks() *schema.ModelHooks { return nil }
 `
 	dir := writeTempModel(t, "models.go", src)
-	out, err := runSazGenerate(t, dir, "--models", ".", "--output", ".", "--api")
+	out, err := runSazGenerate(t, dir, "--models", ".")
 	if err == nil {
 		t.Fatalf("expected --api to fail without int64 auto id:\n%s", out)
 	}
@@ -244,7 +244,7 @@ func (Indexed) Relations() []mysch.Relation { return nil }
 func (Indexed) Hooks() *mysch.ModelHooks { return nil }
 `
 	dir := writeTempModel(t, "models.go", src)
-	out, err := runSazGenerate(t, dir, "--models", ".", "--output", ".")
+	out, err := runSazGenerate(t, dir, "--models", ".")
 	if err != nil {
 		t.Fatalf("saz generate failed for aliased IndexOn/UniqueIndexOn: %v\n%s", err, out)
 	}

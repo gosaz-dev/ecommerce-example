@@ -9,74 +9,159 @@ import (
 
 // RegisterAdmin registers catalog models with the given Gosaz admin site.
 func RegisterAdmin(site *admin.Site) error {
-	if _, err := admin.RegisterWithSite(site, &admin.Config[Category]{
-		ListDisplay: []admin.Field{
-			CategoryFieldsInstance.Id,
-			CategoryFieldsInstance.Name,
-			CategoryFieldsInstance.Slug,
-			CategoryFieldsInstance.Level,
-			CategoryFieldsInstance.SortOrder,
-			CategoryFieldsInstance.IsActive,
+	var catAdmin *admin.Admin[Category]
+	var err error
+	catAdmin, err = admin.RegisterWithSite(site, &admin.Config[Category]{
+		Group: "Catalog",
+		ListDisplay: []admin.Field[Category]{
+			CategoryFields.Id,
+			CategoryFields.Name,
+			CategoryFields.Slug,
+			CategoryFields.ParentId,
+			CategoryFields.Level,
+			CategoryFields.SortOrder,
+			CategoryFields.IsActive,
 		},
-		ListDisplayLinks: []admin.Field{CategoryFieldsInstance.Id, CategoryFieldsInstance.Name},
-		ListFilter:       []admin.Field{CategoryFieldsInstance.IsActive, CategoryFieldsInstance.Level},
-		SearchFields:     []admin.Field{CategoryFieldsInstance.Name, CategoryFieldsInstance.Slug},
-		ReadOnlyFields:   []string{"level", "created_at", "updated_at"},
-		Ordering:         []admin.Field{CategoryFieldsInstance.SortOrder, CategoryFieldsInstance.Name},
-	}); err != nil {
+		ListDisplayLinks: []admin.Field[Category]{CategoryFields.Id, CategoryFields.Name},
+		ListFilter:       []admin.Field[Category]{CategoryFields.IsActive, CategoryFields.ParentId, CategoryFields.Level},
+		SearchFields:     []admin.Field[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description},
+		ReadOnlyFields:   []admin.Field[Category]{CategoryFields.Level, CategoryFields.CreatedAt, CategoryFields.UpdatedAt},
+		Ordering:         []admin.Field[Category]{CategoryFields.SortOrder, CategoryFields.Name},
+		Fieldsets: []admin.Fieldset[Category]{
+			{
+				Name:   "Basic Information",
+				Fields: []admin.Field[Category]{CategoryFields.Name, CategoryFields.Slug, CategoryFields.Description, CategoryFields.ImageUrl},
+			},
+			{
+				Name:   "Hierarchy",
+				Fields: []admin.Field[Category]{CategoryFields.ParentId, CategoryFields.Level, CategoryFields.SortOrder},
+			},
+			{
+				Name:   "Status",
+				Fields: []admin.Field[Category]{CategoryFields.IsActive, CategoryFields.CreatedAt, CategoryFields.UpdatedAt},
+			},
+		},
+		InlineRelations: map[string]admin.InlineRelationConfig{
+			"children": {
+				Type:         admin.InlineTypeOneToMany,
+				Label:        "Subcategories",
+				RelatedModel: "Category",
+				RelatedField: "parent_id",
+				InlineConfig: admin.InlineConfig{
+					ListDisplay: []string{"name", "slug", "is_active", "sort_order"},
+				},
+			},
+		},
+		HistoryManager: &admin.HistoryManager{
+			TrackFields: []string{"name", "slug", "is_active", "parent_id"},
+		},
+		Actions: []admin.Action[Category]{
+			{
+				Name:         "activate",
+				Label:        "Activate Categories",
+				Confirmation: "Are you sure you want to activate the selected categories?",
+				Handler: func(ctx context.Context, objs []*Category) error {
+					for _, c := range objs {
+						if err := catAdmin.Manager().UpdateFields(ctx, c.Id, orm.UpdateMap{"is_active": true}); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
+			},
+			{
+				Name:         "deactivate",
+				Label:        "Deactivate Categories",
+				Confirmation: "Are you sure you want to deactivate the selected categories?",
+				Handler: func(ctx context.Context, objs []*Category) error {
+					for _, c := range objs {
+						if err := catAdmin.Manager().UpdateFields(ctx, c.Id, orm.UpdateMap{"is_active": false}); err != nil {
+							return err
+						}
+					}
+					return nil
+				},
+			},
+		},
+	})
+	if err != nil {
 		return err
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[Tag]{
-		ListDisplay:  []admin.Field{TagFieldsInstance.Id, TagFieldsInstance.Name, TagFieldsInstance.Slug, TagFieldsInstance.Color},
-		SearchFields: []admin.Field{TagFieldsInstance.Name, TagFieldsInstance.Slug},
+		Group:        "Catalog",
+		ListDisplay:  []admin.Field[Tag]{TagFields.Id, TagFields.Name, TagFields.Slug, TagFields.Color},
+		SearchFields: []admin.Field[Tag]{TagFields.Name, TagFields.Slug},
 	}); err != nil {
 		return err
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[ProductTag]{
-		ListDisplay: []admin.Field{ProductTagFieldsInstance.Id, ProductTagFieldsInstance.ProductId, ProductTagFieldsInstance.TagId},
+		Group:       "Catalog",
+		ListDisplay: []admin.Field[ProductTag]{ProductTagFields.Id, ProductTagFields.ProductId, ProductTagFields.TagId},
 	}); err != nil {
 		return err
 	}
 
 	var productAdmin *admin.Admin[Product]
-	var err error
 	productAdmin, err = admin.RegisterWithSite(site, &admin.Config[Product]{
-		ListDisplay: []admin.Field{
-			ProductFieldsInstance.Id,
-			ProductFieldsInstance.Sku,
-			ProductFieldsInstance.Name,
-			admin.Computed("slug"),
-			ProductFieldsInstance.CategoryId,
-			ProductFieldsInstance.Price,
-			ProductFieldsInstance.StockQuantity,
-			ProductFieldsInstance.IsActive,
-			ProductFieldsInstance.IsFeatured,
-			ProductFieldsInstance.RatingAverage,
+		Group: "Catalog",
+		ListDisplay: []admin.Field[Product]{
+			ProductFields.Id,
+			ProductFields.Sku,
+			ProductFields.Name,
+			admin.Computed[Product]("slug"),
+			ProductFields.CategoryId,
+			ProductFields.Price,
+			ProductFields.StockQuantity,
+			ProductFields.IsActive,
+			ProductFields.IsFeatured,
+			ProductFields.RatingAverage,
 		},
-		ListDisplayLinks: []admin.Field{ProductFieldsInstance.Id, ProductFieldsInstance.Name},
-		ListFilter: []admin.Field{
-			ProductFieldsInstance.CategoryId,
-			ProductFieldsInstance.IsActive,
-			ProductFieldsInstance.Price,
+		ListDisplayLinks: []admin.Field[Product]{ProductFields.Id, ProductFields.Name},
+		ListFilter: []admin.Field[Product]{
+			ProductFields.CategoryId,
+			ProductFields.IsActive,
+			ProductFields.Price,
 		},
-		SearchFields:   []admin.Field{ProductFieldsInstance.Name, ProductFieldsInstance.Sku, ProductFieldsInstance.Slug},
-		Ordering:       []admin.Field{ProductFieldsInstance.IsFeatured.Desc(), admin.Computed("-created_at")},
-		SortableBy:     []admin.Field{ProductFieldsInstance.Name, ProductFieldsInstance.Price, ProductFieldsInstance.CreatedAt, ProductFieldsInstance.StockQuantity},
-		ListPerPage:    25,
-		ReadOnlyFields: []string{"view_count", "rating_average", "rating_count", "created_at", "updated_at"},
-		Fields: []string{
-			"category_id", "name", "slug", "sku", "short_description", "description", "image_url",
-			"price", "compare_at_price", "stock_quantity", "is_active", "is_featured",
-			"view_count", "rating_average", "rating_count", "created_at", "updated_at",
+		SearchFields: []admin.Field[Product]{ProductFields.Name, ProductFields.Sku, ProductFields.Slug},
+		Ordering:     []admin.Field[Product]{admin.Desc(ProductFields.IsFeatured), admin.Desc(admin.Computed[Product]("created_at"))},
+		SortableBy:   []admin.Field[Product]{ProductFields.Name, ProductFields.Price, ProductFields.CreatedAt, ProductFields.StockQuantity},
+		ListPerPage:  25,
+		ReadOnlyFields: []admin.Field[Product]{
+			ProductFields.ViewCount,
+			ProductFields.RatingAverage,
+			ProductFields.RatingCount,
+			ProductFields.CreatedAt,
+			ProductFields.UpdatedAt,
 		},
-		RawIDFields: []string{"category_id"},
+		RawIDFields: []admin.Field[Product]{ProductFields.CategoryId},
 		Fieldsets: []admin.Fieldset[Product]{
-			{Name: "Catalog Info", Fields: []string{"category_id", "name", "slug", "sku", "short_description", "description", "image_url"}},
-			{Name: "Pricing & Stock", Fields: []string{"price", "compare_at_price", "stock_quantity"}},
-			{Name: "Visibility & Ratings", Fields: []string{"is_active", "is_featured", "rating_average", "rating_count"}, Collapsed: true, Description: "Visibility flags and computed rating metrics."},
-			{Name: "Audit", Fields: []string{"view_count", "created_at", "updated_at"}, Collapsed: true, Description: "System-managed timestamps and counters."},
+			{Name: "Catalog Info", Fields: []admin.Field[Product]{
+				ProductFields.CategoryId,
+				ProductFields.Name,
+				ProductFields.Slug,
+				ProductFields.Sku,
+				ProductFields.ShortDescription,
+				ProductFields.Description,
+				ProductFields.ImageUrl,
+			}},
+			{Name: "Pricing & Stock", Fields: []admin.Field[Product]{
+				ProductFields.Price,
+				ProductFields.CompareAtPrice,
+				ProductFields.StockQuantity,
+			}},
+			{Name: "Visibility & Ratings", Fields: []admin.Field[Product]{
+				ProductFields.IsActive,
+				ProductFields.IsFeatured,
+				ProductFields.RatingAverage,
+				ProductFields.RatingCount,
+			}, Collapsed: true, Description: "Visibility flags and computed rating metrics."},
+			{Name: "Audit", Fields: []admin.Field[Product]{
+				ProductFields.ViewCount,
+				ProductFields.CreatedAt,
+				ProductFields.UpdatedAt,
+			}, Collapsed: true, Description: "System-managed timestamps and counters."},
 		},
 		Actions: []admin.Action[Product]{
 			{
@@ -118,36 +203,38 @@ func RegisterAdmin(site *admin.Site) error {
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[ProductVariant]{
-		ListDisplay: []admin.Field{
-			ProductVariantFieldsInstance.Id,
-			ProductVariantFieldsInstance.ProductId,
-			ProductVariantFieldsInstance.Sku,
-			ProductVariantFieldsInstance.Name,
-			ProductVariantFieldsInstance.StockQuantity,
-			ProductVariantFieldsInstance.IsDefault,
-			ProductVariantFieldsInstance.IsActive,
+		Group: "Catalog",
+		ListDisplay: []admin.Field[ProductVariant]{
+			ProductVariantFields.Id,
+			ProductVariantFields.ProductId,
+			ProductVariantFields.Sku,
+			ProductVariantFields.Name,
+			ProductVariantFields.StockQuantity,
+			ProductVariantFields.IsDefault,
+			ProductVariantFields.IsActive,
 		},
-		ListFilter:   []admin.Field{ProductVariantFieldsInstance.IsActive, ProductVariantFieldsInstance.IsDefault},
-		SearchFields: []admin.Field{ProductVariantFieldsInstance.Sku, ProductVariantFieldsInstance.Name},
+		ListFilter:   []admin.Field[ProductVariant]{ProductVariantFields.IsActive, ProductVariantFields.IsDefault},
+		SearchFields: []admin.Field[ProductVariant]{ProductVariantFields.Sku, ProductVariantFields.Name},
 	}); err != nil {
 		return err
 	}
 
 	var reviewAdmin *admin.Admin[ProductReview]
 	reviewAdmin, err = admin.RegisterWithSite(site, &admin.Config[ProductReview]{
-		ListDisplay: []admin.Field{
-			ProductReviewFieldsInstance.Id,
-			ProductReviewFieldsInstance.ProductId,
-			ProductReviewFieldsInstance.CustomerId,
-			ProductReviewFieldsInstance.Rating,
-			ProductReviewFieldsInstance.Title,
-			ProductReviewFieldsInstance.IsVerifiedPurchase,
-			ProductReviewFieldsInstance.Status,
-			ProductReviewFieldsInstance.CreatedAt,
+		Group: "Catalog",
+		ListDisplay: []admin.Field[ProductReview]{
+			ProductReviewFields.Id,
+			ProductReviewFields.ProductId,
+			ProductReviewFields.CustomerId,
+			ProductReviewFields.Rating,
+			ProductReviewFields.Title,
+			ProductReviewFields.IsVerifiedPurchase,
+			ProductReviewFields.Status,
+			ProductReviewFields.CreatedAt,
 		},
-		ListFilter:     []admin.Field{ProductReviewFieldsInstance.Status, ProductReviewFieldsInstance.Rating, ProductReviewFieldsInstance.IsVerifiedPurchase},
-		SearchFields:   []admin.Field{ProductReviewFieldsInstance.Title, ProductReviewFieldsInstance.Body},
-		ReadOnlyFields: []string{"is_verified_purchase", "created_at"},
+		ListFilter:     []admin.Field[ProductReview]{ProductReviewFields.Status, ProductReviewFields.Rating, ProductReviewFields.IsVerifiedPurchase},
+		SearchFields:   []admin.Field[ProductReview]{ProductReviewFields.Title, ProductReviewFields.Body},
+		ReadOnlyFields: []admin.Field[ProductReview]{ProductReviewFields.IsVerifiedPurchase, ProductReviewFields.CreatedAt},
 		Actions: []admin.Action[ProductReview]{
 			{
 				Name:  "approve_reviews",

@@ -488,29 +488,25 @@ func TestGenerateMatchesCommittedFiles(t *testing.T) {
 	copyTree(t, filepath.Join(moduleRoot, "app"), filepath.Join(tmpRoot, "app"))
 	catalogDir := filepath.Join(tmpRoot, "app", "catalog")
 
-	for _, name := range []string{"gen.go", "api_gen.go"} {
-		if err := os.Remove(filepath.Join(catalogDir, name)); err != nil && !os.IsNotExist(err) {
-			t.Fatalf("remove copied %s: %v", name, err)
-		}
+	if err := os.Remove(filepath.Join(catalogDir, "gen.go")); err != nil && !os.IsNotExist(err) {
+		t.Fatalf("remove copied gen.go: %v", err)
 	}
 
-	out, err := runSaz(t, "sqlite3", dbPath, "generate", "--api", "--models", catalogDir, "--output", catalogDir)
+	out, err := runSaz(t, "sqlite3", dbPath, "generate", "--no-api", "--models", catalogDir)
 	if err != nil {
 		t.Fatalf("generate failed: %v\n%s", err, out)
 	}
 
-	for _, name := range []string{"gen.go", "api_gen.go"} {
-		committed, err := os.ReadFile(filepath.Join(moduleRoot, "app", "catalog", name))
-		if err != nil {
-			t.Fatalf("read committed %s: %v", name, err)
-		}
-		generated, err := os.ReadFile(filepath.Join(catalogDir, name))
-		if err != nil {
-			t.Fatalf("read generated %s: %v", name, err)
-		}
-		if !bytes.Equal(committed, generated) {
-			t.Errorf("generated %s differs from the committed file", name)
-		}
+	committed, err := os.ReadFile(filepath.Join(moduleRoot, "app", "catalog", "gen.go"))
+	if err != nil {
+		t.Fatalf("read committed gen.go: %v", err)
+	}
+	generated, err := os.ReadFile(filepath.Join(catalogDir, "gen.go"))
+	if err != nil {
+		t.Fatalf("read generated gen.go: %v", err)
+	}
+	if !bytes.Equal(committed, generated) {
+		t.Errorf("generated gen.go differs from the committed file")
 	}
 }
 
@@ -522,30 +518,27 @@ func TestGenerateRefusesHandwrittenFile(t *testing.T) {
 	tmpRoot := t.TempDir()
 	copyTree(t, filepath.Join(moduleRoot, "app"), filepath.Join(tmpRoot, "app"))
 	catalogDir := filepath.Join(tmpRoot, "app", "catalog")
-	apiPath := filepath.Join(catalogDir, "api_gen.go")
+	genPath := filepath.Join(catalogDir, "gen.go")
 
-	if err := os.Remove(filepath.Join(catalogDir, "gen.go")); err != nil && !os.IsNotExist(err) {
-		t.Fatalf("remove copied gen.go: %v", err)
-	}
-	handwritten := []byte("package catalog\n\n// Handwritten API file, not generated.\n")
-	if err := os.WriteFile(apiPath, handwritten, 0o644); err != nil {
-		t.Fatalf("write handwritten api_gen.go: %v", err)
+	handwritten := []byte("package catalog\n\n// Handwritten file, not generated.\n")
+	if err := os.WriteFile(genPath, handwritten, 0o644); err != nil {
+		t.Fatalf("write handwritten gen.go: %v", err)
 	}
 
-	out, err := runSaz(t, "sqlite3", dbPath, "generate", "--api", "--models", catalogDir, "--output", catalogDir)
+	out, err := runSaz(t, "sqlite3", dbPath, "generate", "--models", catalogDir)
 	if err == nil {
-		t.Fatalf("generate overwrote a handwritten api_gen.go:\n%s", out)
+		t.Fatalf("generate overwrote a handwritten gen.go:\n%s", out)
 	}
-	if !strings.Contains(out, "handwritten") || !strings.Contains(out, "api_gen.go") {
+	if !strings.Contains(out, "handwritten") || !strings.Contains(out, "gen.go") {
 		t.Errorf("generate did not explain the handwritten-file refusal:\n%s", out)
 	}
 
-	after, readErr := os.ReadFile(apiPath)
+	after, readErr := os.ReadFile(genPath)
 	if readErr != nil {
-		t.Fatalf("read api_gen.go after failed generate: %v", readErr)
+		t.Fatalf("read gen.go after failed generate: %v", readErr)
 	}
 	if !bytes.Equal(handwritten, after) {
-		t.Error("failed generate modified the handwritten api_gen.go")
+		t.Error("failed generate modified the handwritten gen.go")
 	}
 }
 

@@ -4,6 +4,8 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"os"
+	"strings"
 	"time"
 
 	"github.com/gosaz-dev/ecommerce-example/app/accounts"
@@ -68,6 +70,20 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 	invLogMgr, err := orm.NewManagerWithDB[inventory.InventoryLog]("inventory_logs", database)
 	if err != nil {
 		return fmt.Errorf("init inventory log manager: %w", err)
+	}
+
+	// Ensure an env-configured admin superuser exists when GOSAZ_ADMIN_USERNAME
+	// and GOSAZ_ADMIN_PASSWORD are provided (used by E2E harnesses and deployments).
+	if envUser := strings.TrimSpace(os.Getenv("GOSAZ_ADMIN_USERNAME")); envUser != "" {
+		if envPass := os.Getenv("GOSAZ_ADMIN_PASSWORD"); envPass != "" {
+			envEmail := envUser
+			if !strings.Contains(envEmail, "@") {
+				envEmail = envUser + "@gosaz-shop.local"
+			}
+			if _, err := ensureUser(ctx, idSys, envUser, envEmail, envPass, "Gosaz", "Operator", true, true); err != nil {
+				return err
+			}
+		}
 	}
 
 	count, err := productMgr.QuerySet().Count(ctx)
@@ -397,6 +413,9 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 		"postal_code":    aliceHome.PostalCode,
 		"country_code":   aliceHome.CountryCode,
 	})
+	paidAt := now.Add(-72 * time.Hour)
+	shippedAt := now.Add(-48 * time.Hour)
+	deliveredAt := now.Add(-12 * time.Hour)
 	sampleOrder := &orders.Order{
 		OrderGenerated: orders.OrderGenerated{
 			OrderNumber:      "ORD-20260001",
@@ -412,9 +431,9 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			PaymentStatus:    "succeeded",
 			TrackingNumber:   "1Z999AA10123456784",
 			Carrier:          "UPS",
-			PaidAt:           now.Add(-72 * time.Hour),
-			ShippedAt:        now.Add(-48 * time.Hour),
-			DeliveredAt:      now.Add(-12 * time.Hour),
+			PaidAt:           &paidAt,
+			ShippedAt:        &shippedAt,
+			DeliveredAt:      &deliveredAt,
 		},
 	}
 	if err := orderMgr.Create(ctx, sampleOrder); err != nil {
@@ -440,7 +459,7 @@ func SeedIfEmpty(ctx context.Context, database *db.DB, idSys *identity.IdentityS
 			Currency:      "USD",
 			Status:        "succeeded",
 			CardLast4:     "4242",
-			PaidAt:        now.Add(-72 * time.Hour),
+			PaidAt:        &paidAt,
 		},
 	})
 
@@ -480,6 +499,9 @@ func ensureUser(
 	username, email, password, firstName, lastName string,
 	isStaff, isSuperuser bool,
 ) (*identitymodels.User, error) {
+	if existing, err := idSys.UserRepo.GetByUsername(ctx, username); err == nil && existing != nil {
+		return existing, nil
+	}
 	if existing, err := idSys.UserRepo.GetByEmail(ctx, email); err == nil && existing != nil {
 		return existing, nil
 	}

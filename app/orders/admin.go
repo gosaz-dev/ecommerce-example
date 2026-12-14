@@ -5,8 +5,19 @@ import (
 	"time"
 
 	"github.com/gosaz-dev/gosaz/admin"
+	identitymodels "github.com/gosaz-dev/gosaz/identity/models"
 	"github.com/gosaz-dev/gosaz/orm"
 )
+
+func isSuperuser(user interface{}) bool {
+	if u, ok := user.(*identitymodels.User); ok && u != nil {
+		return u.IsSuperuser
+	}
+	if u, ok := user.(identitymodels.User); ok {
+		return u.IsSuperuser
+	}
+	return false
+}
 
 // RegisterAdmin registers Order, OrderItem, and Payment with the given Gosaz admin site.
 func RegisterAdmin(site *admin.Site) error {
@@ -14,26 +25,36 @@ func RegisterAdmin(site *admin.Site) error {
 	var err error
 	orderAdmin, err = admin.RegisterWithSite(site, &admin.Config[Order]{
 		Group: "Sales",
-		ListDisplay: []admin.Field{
-			OrderFieldsInstance.Id,
-			OrderFieldsInstance.OrderNumber,
-			OrderFieldsInstance.CustomerEmail,
-			OrderFieldsInstance.Status,
-			OrderFieldsInstance.PaymentStatus,
-			OrderFieldsInstance.Total,
-			OrderFieldsInstance.CreatedAt,
+		ListDisplay: []admin.Field[Order]{
+			OrderFields.Id,
+			OrderFields.OrderNumber,
+			OrderFields.CustomerEmail,
+			OrderFields.Status,
+			OrderFields.PaymentStatus,
+			OrderFields.Total,
+			OrderFields.CreatedAt,
 		},
-		ListDisplayLinks: []admin.Field{OrderFieldsInstance.Id, OrderFieldsInstance.OrderNumber},
-		ListFilter:       []admin.Field{OrderFieldsInstance.Status, OrderFieldsInstance.PaymentStatus},
-		SearchFields:     []admin.Field{OrderFieldsInstance.OrderNumber, OrderFieldsInstance.CustomerEmail, OrderFieldsInstance.TrackingNumber},
-		ReadOnlyFields:   []string{"public_id", "order_number", "subtotal", "discount_amount", "tax_amount", "shipping_amount", "total", "created_at", "updated_at"},
-		Ordering:         []admin.Field{OrderFieldsInstance.CreatedAt.Desc()},
+		ListDisplayLinks: []admin.Field[Order]{OrderFields.Id, OrderFields.OrderNumber},
+		ListFilter:       []admin.Field[Order]{OrderFields.Status, OrderFields.PaymentStatus},
+		SearchFields:     []admin.Field[Order]{OrderFields.OrderNumber, OrderFields.CustomerEmail, OrderFields.TrackingNumber},
+		ReadOnlyFields: []admin.Field[Order]{
+			OrderFields.PublicId,
+			OrderFields.OrderNumber,
+			OrderFields.Subtotal,
+			OrderFields.DiscountAmount,
+			OrderFields.TaxAmount,
+			OrderFields.ShippingAmount,
+			OrderFields.Total,
+			OrderFields.CreatedAt,
+			OrderFields.UpdatedAt,
+		},
+		Ordering: []admin.Field[Order]{admin.Desc(OrderFields.CreatedAt)},
 		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[Order], user interface{}, obj *Order) bool {
-			// Orders are financial records; only pending orders may be deleted.
-			return obj != nil && obj.Status == "pending"
+			// Orders are financial records; only pending orders may be deleted by superusers.
+			return isSuperuser(user) && obj != nil && obj.Status == "pending"
 		},
 		HasChangePermission: func(ctx context.Context, _ *admin.Admin[Order], user interface{}, obj *Order) bool {
-			return user != nil
+			return isSuperuser(user)
 		},
 		Actions: []admin.Action[Order]{
 			{
@@ -78,32 +99,34 @@ func RegisterAdmin(site *admin.Site) error {
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[OrderItem]{
-		ListDisplay: []admin.Field{
-			OrderItemFieldsInstance.Id,
-			OrderItemFieldsInstance.OrderId,
-			OrderItemFieldsInstance.Sku,
-			OrderItemFieldsInstance.ProductName,
-			OrderItemFieldsInstance.Quantity,
-			OrderItemFieldsInstance.UnitPrice,
-			OrderItemFieldsInstance.LineTotal,
+		Group: "Sales",
+		ListDisplay: []admin.Field[OrderItem]{
+			OrderItemFields.Id,
+			OrderItemFields.OrderId,
+			OrderItemFields.Sku,
+			OrderItemFields.ProductName,
+			OrderItemFields.Quantity,
+			OrderItemFields.UnitPrice,
+			OrderItemFields.LineTotal,
 		},
-		SearchFields: []admin.Field{OrderItemFieldsInstance.Sku, OrderItemFieldsInstance.ProductName},
+		SearchFields: []admin.Field[OrderItem]{OrderItemFields.Sku, OrderItemFields.ProductName},
 	}); err != nil {
 		return err
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[Payment]{
-		ListDisplay: []admin.Field{
-			PaymentFieldsInstance.Id,
-			PaymentFieldsInstance.OrderId,
-			PaymentFieldsInstance.TransactionId,
-			PaymentFieldsInstance.Provider,
-			PaymentFieldsInstance.Amount,
-			PaymentFieldsInstance.Status,
-			PaymentFieldsInstance.PaidAt,
+		Group: "Sales",
+		ListDisplay: []admin.Field[Payment]{
+			PaymentFields.Id,
+			PaymentFields.OrderId,
+			PaymentFields.TransactionId,
+			PaymentFields.Provider,
+			PaymentFields.Amount,
+			PaymentFields.Status,
+			PaymentFields.PaidAt,
 		},
-		ListFilter:   []admin.Field{PaymentFieldsInstance.Status, PaymentFieldsInstance.Provider},
-		SearchFields: []admin.Field{PaymentFieldsInstance.TransactionId},
+		ListFilter:   []admin.Field[Payment]{PaymentFields.Status, PaymentFields.Provider},
+		SearchFields: []admin.Field[Payment]{PaymentFields.TransactionId},
 		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[Payment], user interface{}, obj *Payment) bool {
 			return false
 		},

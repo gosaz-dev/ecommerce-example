@@ -3,29 +3,29 @@ package accounts
 
 import (
 	"time"
+
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-
 // CustomerProfileGenerated struct definition
 type CustomerProfileGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	UserId int64 `json:"user_id" db:"user_id" validate:"unique"`
-	FullName string `json:"full_name" db:"full_name" validate:"required,max=150"`
-	Phone string `json:"phone" db:"phone" validate:"max=32"`
-	BirthDate time.Time `json:"birth_date" db:"birth_date" validate:""`
-	PreferredContactTime time.Time `json:"preferred_contact_time" db:"preferred_contact_time" validate:""`
-	AvatarThumbnail []byte `json:"avatar_thumbnail" db:"avatar_thumbnail" validate:""`
-	LoyaltyTier string `json:"loyalty_tier" db:"loyalty_tier" validate:"required,max=32"`
-	DefaultCurrency string `json:"default_currency" db:"default_currency" validate:"required,max=8"`
-	TotalOrders int32 `json:"total_orders" db:"total_orders" validate:""`
-	TotalSpent float64 `json:"total_spent" db:"total_spent" validate:""`
-	AcceptsMarketing bool `json:"accepts_marketing" db:"accepts_marketing" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at" validate:""`
+	Id                   int64      `json:"id" db:"id" validate:""`
+	UserId               int64      `json:"user_id" db:"user_id" validate:"unique"`
+	FullName             string     `json:"full_name" db:"full_name" validate:"required,max=150"`
+	Phone                string     `json:"phone" db:"phone" validate:"max=32"`
+	BirthDate            *time.Time `json:"birth_date" db:"birth_date" validate:""`
+	PreferredContactTime *time.Time `json:"preferred_contact_time" db:"preferred_contact_time" validate:""`
+	AvatarThumbnail      []byte     `json:"avatar_thumbnail" db:"avatar_thumbnail" validate:""`
+	LoyaltyTier          string     `json:"loyalty_tier" db:"loyalty_tier" validate:"required,max=32"`
+	DefaultCurrency      string     `json:"default_currency" db:"default_currency" validate:"required,max=8"`
+	TotalOrders          int32      `json:"total_orders" db:"total_orders" validate:""`
+	TotalSpent           float64    `json:"total_spent" db:"total_spent" validate:""`
+	AcceptsMarketing     bool       `json:"accepts_marketing" db:"accepts_marketing" validate:""`
+	CreatedAt            time.Time  `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt            time.Time  `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for CustomerProfile.
@@ -41,7 +41,7 @@ func (CustomerProfileGenerated) Fields() []schema.Field {
 		schema.StringField("loyalty_tier", schema.Required(), schema.MaxLength(32), schema.Default("standard")),
 		schema.StringField("default_currency", schema.Required(), schema.MaxLength(8), schema.Default("USD")),
 		schema.Int32Field("total_orders", schema.Required(), schema.Default(0)),
-		schema.Float64Field("total_spent", schema.Required(), schema.Default(0)),
+		schema.Float64Field("total_spent", schema.Required(), schema.Default(0.0)),
 		schema.BoolField("accepts_marketing", schema.Required(), schema.Default(false)),
 		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd()),
 		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow()),
@@ -70,60 +70,60 @@ func (m *CustomerProfile) Validate() error {
 // Uses generic orm.Manager[CustomerProfile] and orm.BaseQuerySet[CustomerProfile]
 var CustomerProfileObjects = orm.MustNewManager[CustomerProfile]("customer_profiles")
 
-// CustomerProfileFields provides type-safe field access for CustomerProfile
-type CustomerProfileFields struct {
-	Id orm.Field[int64]
-	UserId orm.Field[int64]
-	FullName orm.Field[string]
-	Phone orm.Field[string]
-	BirthDate orm.Field[time.Time]
-	PreferredContactTime orm.Field[time.Time]
-	AvatarThumbnail orm.Field[[]byte]
-	LoyaltyTier orm.Field[string]
-	DefaultCurrency orm.Field[string]
-	TotalOrders orm.Field[int32]
-	TotalSpent orm.Field[float64]
-	AcceptsMarketing orm.Field[bool]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// CustomerProfileFields provides type-safe, model-bound field references for CustomerProfile.
+var CustomerProfileFields = struct {
+	Id                   orm.ModelField[CustomerProfile, int64]
+	UserId               orm.ModelField[CustomerProfile, int64]
+	FullName             orm.ModelField[CustomerProfile, string]
+	Phone                orm.ModelField[CustomerProfile, string]
+	BirthDate            orm.ModelField[CustomerProfile, *time.Time]
+	PreferredContactTime orm.ModelField[CustomerProfile, *time.Time]
+	AvatarThumbnail      orm.ModelField[CustomerProfile, []byte]
+	LoyaltyTier          orm.ModelField[CustomerProfile, string]
+	DefaultCurrency      orm.ModelField[CustomerProfile, string]
+	TotalOrders          orm.ModelField[CustomerProfile, int32]
+	TotalSpent           orm.ModelField[CustomerProfile, float64]
+	AcceptsMarketing     orm.ModelField[CustomerProfile, bool]
+	CreatedAt            orm.ModelField[CustomerProfile, time.Time]
+	UpdatedAt            orm.ModelField[CustomerProfile, time.Time]
+}{
+	Id:                   orm.NewModelField[CustomerProfile, int64]("id", "customer_profiles"),
+	UserId:               orm.NewModelField[CustomerProfile, int64]("user_id", "customer_profiles"),
+	FullName:             orm.NewModelField[CustomerProfile, string]("full_name", "customer_profiles"),
+	Phone:                orm.NewModelField[CustomerProfile, string]("phone", "customer_profiles"),
+	BirthDate:            orm.NewModelField[CustomerProfile, *time.Time]("birth_date", "customer_profiles"),
+	PreferredContactTime: orm.NewModelField[CustomerProfile, *time.Time]("preferred_contact_time", "customer_profiles"),
+	AvatarThumbnail:      orm.NewModelField[CustomerProfile, []byte]("avatar_thumbnail", "customer_profiles"),
+	LoyaltyTier:          orm.NewModelField[CustomerProfile, string]("loyalty_tier", "customer_profiles"),
+	DefaultCurrency:      orm.NewModelField[CustomerProfile, string]("default_currency", "customer_profiles"),
+	TotalOrders:          orm.NewModelField[CustomerProfile, int32]("total_orders", "customer_profiles"),
+	TotalSpent:           orm.NewModelField[CustomerProfile, float64]("total_spent", "customer_profiles"),
+	AcceptsMarketing:     orm.NewModelField[CustomerProfile, bool]("accepts_marketing", "customer_profiles"),
+	CreatedAt:            orm.NewModelField[CustomerProfile, time.Time]("created_at", "customer_profiles"),
+	UpdatedAt:            orm.NewModelField[CustomerProfile, time.Time]("updated_at", "customer_profiles"),
 }
 
-var CustomerProfileFieldsInstance = CustomerProfileFields{
-	Id: orm.NewField[int64]("id", "customer_profiles"),
-	UserId: orm.NewField[int64]("user_id", "customer_profiles"),
-	FullName: orm.NewField[string]("full_name", "customer_profiles"),
-	Phone: orm.NewField[string]("phone", "customer_profiles"),
-	BirthDate: orm.NewField[time.Time]("birth_date", "customer_profiles"),
-	PreferredContactTime: orm.NewField[time.Time]("preferred_contact_time", "customer_profiles"),
-	AvatarThumbnail: orm.NewField[[]byte]("avatar_thumbnail", "customer_profiles"),
-	LoyaltyTier: orm.NewField[string]("loyalty_tier", "customer_profiles"),
-	DefaultCurrency: orm.NewField[string]("default_currency", "customer_profiles"),
-	TotalOrders: orm.NewField[int32]("total_orders", "customer_profiles"),
-	TotalSpent: orm.NewField[float64]("total_spent", "customer_profiles"),
-	AcceptsMarketing: orm.NewField[bool]("accepts_marketing", "customer_profiles"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "customer_profiles"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "customer_profiles"),
-}
-
+// Deprecated: use CustomerProfileFields. Removed in the next release.
+var CustomerProfileFieldsInstance = CustomerProfileFields
 
 // AddressGenerated struct definition
 type AddressGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	CustomerId int64 `json:"customer_id" db:"customer_id" validate:""`
-	Label string `json:"label" db:"label" validate:"required,max=40"`
-	RecipientName string `json:"recipient_name" db:"recipient_name" validate:"required,max=150"`
-	Phone string `json:"phone" db:"phone" validate:"max=32"`
-	Line1 string `json:"line1" db:"line1" validate:"required,max=255"`
-	Line2 string `json:"line2" db:"line2" validate:"max=255"`
-	City string `json:"city" db:"city" validate:"required,max=120"`
-	State string `json:"state" db:"state" validate:"max=120"`
-	PostalCode string `json:"postal_code" db:"postal_code" validate:"required,max=32"`
-	CountryCode string `json:"country_code" db:"country_code" validate:"required,max=2"`
-	IsDefaultShipping bool `json:"is_default_shipping" db:"is_default_shipping" validate:""`
-	IsDefaultBilling bool `json:"is_default_billing" db:"is_default_billing" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at" validate:""`
+	Id                int64     `json:"id" db:"id" validate:""`
+	CustomerId        int64     `json:"customer_id" db:"customer_id" validate:""`
+	Label             string    `json:"label" db:"label" validate:"required,max=40"`
+	RecipientName     string    `json:"recipient_name" db:"recipient_name" validate:"required,max=150"`
+	Phone             string    `json:"phone" db:"phone" validate:"max=32"`
+	Line1             string    `json:"line1" db:"line1" validate:"required,max=255"`
+	Line2             string    `json:"line2" db:"line2" validate:"max=255"`
+	City              string    `json:"city" db:"city" validate:"required,max=120"`
+	State             string    `json:"state" db:"state" validate:"max=120"`
+	PostalCode        string    `json:"postal_code" db:"postal_code" validate:"required,max=32"`
+	CountryCode       string    `json:"country_code" db:"country_code" validate:"required,max=2"`
+	IsDefaultShipping bool      `json:"is_default_shipping" db:"is_default_shipping" validate:""`
+	IsDefaultBilling  bool      `json:"is_default_billing" db:"is_default_billing" validate:""`
+	CreatedAt         time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt         time.Time `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Address.
@@ -169,51 +169,51 @@ func (m *Address) Validate() error {
 // Uses generic orm.Manager[Address] and orm.BaseQuerySet[Address]
 var AddressObjects = orm.MustNewManager[Address]("addresses")
 
-// AddressFields provides type-safe field access for Address
-type AddressFields struct {
-	Id orm.Field[int64]
-	CustomerId orm.Field[int64]
-	Label orm.Field[string]
-	RecipientName orm.Field[string]
-	Phone orm.Field[string]
-	Line1 orm.Field[string]
-	Line2 orm.Field[string]
-	City orm.Field[string]
-	State orm.Field[string]
-	PostalCode orm.Field[string]
-	CountryCode orm.Field[string]
-	IsDefaultShipping orm.Field[bool]
-	IsDefaultBilling orm.Field[bool]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// AddressFields provides type-safe, model-bound field references for Address.
+var AddressFields = struct {
+	Id                orm.ModelField[Address, int64]
+	CustomerId        orm.ModelField[Address, int64]
+	Label             orm.ModelField[Address, string]
+	RecipientName     orm.ModelField[Address, string]
+	Phone             orm.ModelField[Address, string]
+	Line1             orm.ModelField[Address, string]
+	Line2             orm.ModelField[Address, string]
+	City              orm.ModelField[Address, string]
+	State             orm.ModelField[Address, string]
+	PostalCode        orm.ModelField[Address, string]
+	CountryCode       orm.ModelField[Address, string]
+	IsDefaultShipping orm.ModelField[Address, bool]
+	IsDefaultBilling  orm.ModelField[Address, bool]
+	CreatedAt         orm.ModelField[Address, time.Time]
+	UpdatedAt         orm.ModelField[Address, time.Time]
+}{
+	Id:                orm.NewModelField[Address, int64]("id", "addresses"),
+	CustomerId:        orm.NewModelField[Address, int64]("customer_id", "addresses"),
+	Label:             orm.NewModelField[Address, string]("label", "addresses"),
+	RecipientName:     orm.NewModelField[Address, string]("recipient_name", "addresses"),
+	Phone:             orm.NewModelField[Address, string]("phone", "addresses"),
+	Line1:             orm.NewModelField[Address, string]("line1", "addresses"),
+	Line2:             orm.NewModelField[Address, string]("line2", "addresses"),
+	City:              orm.NewModelField[Address, string]("city", "addresses"),
+	State:             orm.NewModelField[Address, string]("state", "addresses"),
+	PostalCode:        orm.NewModelField[Address, string]("postal_code", "addresses"),
+	CountryCode:       orm.NewModelField[Address, string]("country_code", "addresses"),
+	IsDefaultShipping: orm.NewModelField[Address, bool]("is_default_shipping", "addresses"),
+	IsDefaultBilling:  orm.NewModelField[Address, bool]("is_default_billing", "addresses"),
+	CreatedAt:         orm.NewModelField[Address, time.Time]("created_at", "addresses"),
+	UpdatedAt:         orm.NewModelField[Address, time.Time]("updated_at", "addresses"),
 }
 
-var AddressFieldsInstance = AddressFields{
-	Id: orm.NewField[int64]("id", "addresses"),
-	CustomerId: orm.NewField[int64]("customer_id", "addresses"),
-	Label: orm.NewField[string]("label", "addresses"),
-	RecipientName: orm.NewField[string]("recipient_name", "addresses"),
-	Phone: orm.NewField[string]("phone", "addresses"),
-	Line1: orm.NewField[string]("line1", "addresses"),
-	Line2: orm.NewField[string]("line2", "addresses"),
-	City: orm.NewField[string]("city", "addresses"),
-	State: orm.NewField[string]("state", "addresses"),
-	PostalCode: orm.NewField[string]("postal_code", "addresses"),
-	CountryCode: orm.NewField[string]("country_code", "addresses"),
-	IsDefaultShipping: orm.NewField[bool]("is_default_shipping", "addresses"),
-	IsDefaultBilling: orm.NewField[bool]("is_default_billing", "addresses"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "addresses"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "addresses"),
-}
-
+// Deprecated: use AddressFields. Removed in the next release.
+var AddressFieldsInstance = AddressFields
 
 // APIKeyGenerated struct definition
 type APIKeyGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	UserId int64 `json:"user_id" db:"user_id" validate:""`
-	Name string `json:"name" db:"name" validate:"max=100"`
-	KeyHash string `json:"key_hash" db:"key_hash" validate:"required,unique,max=64"`
+	Id        int64     `json:"id" db:"id" validate:""`
+	UserId    int64     `json:"user_id" db:"user_id" validate:""`
+	Name      string    `json:"name" db:"name" validate:"max=100"`
+	KeyHash   string    `json:"key_hash" db:"key_hash" validate:"required,unique,max=64"`
 	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
 }
 
@@ -222,7 +222,7 @@ func (APIKeyGenerated) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
 		schema.Int64Field("user_id", schema.Required()),
-		schema.StringField("name", schema.Optional(), schema.MaxLength(100)),
+		schema.StringField("name", schema.Optional(), schema.MaxLength(100), schema.Default("")),
 		schema.StringField("key_hash", schema.Required(), schema.MaxLength(64), schema.Unique()),
 		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd()),
 	}
@@ -250,21 +250,20 @@ func (m *APIKey) Validate() error {
 // Uses generic orm.Manager[APIKey] and orm.BaseQuerySet[APIKey]
 var APIKeyObjects = orm.MustNewManager[APIKey]("api_keys")
 
-// APIKeyFields provides type-safe field access for APIKey
-type APIKeyFields struct {
-	Id orm.Field[int64]
-	UserId orm.Field[int64]
-	Name orm.Field[string]
-	KeyHash orm.Field[string]
-	CreatedAt orm.Field[time.Time]
+// APIKeyFields provides type-safe, model-bound field references for APIKey.
+var APIKeyFields = struct {
+	Id        orm.ModelField[APIKey, int64]
+	UserId    orm.ModelField[APIKey, int64]
+	Name      orm.ModelField[APIKey, string]
+	KeyHash   orm.ModelField[APIKey, string]
+	CreatedAt orm.ModelField[APIKey, time.Time]
+}{
+	Id:        orm.NewModelField[APIKey, int64]("id", "api_keys"),
+	UserId:    orm.NewModelField[APIKey, int64]("user_id", "api_keys"),
+	Name:      orm.NewModelField[APIKey, string]("name", "api_keys"),
+	KeyHash:   orm.NewModelField[APIKey, string]("key_hash", "api_keys"),
+	CreatedAt: orm.NewModelField[APIKey, time.Time]("created_at", "api_keys"),
 }
 
-var APIKeyFieldsInstance = APIKeyFields{
-	Id: orm.NewField[int64]("id", "api_keys"),
-	UserId: orm.NewField[int64]("user_id", "api_keys"),
-	Name: orm.NewField[string]("name", "api_keys"),
-	KeyHash: orm.NewField[string]("key_hash", "api_keys"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "api_keys"),
-}
-
-
+// Deprecated: use APIKeyFields. Removed in the next release.
+var APIKeyFieldsInstance = APIKeyFields

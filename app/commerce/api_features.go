@@ -325,7 +325,7 @@ func (s *service) executeCheckoutTx(ctx context.Context, tx operation.Transactio
 		OrderNumber: fmt.Sprintf("ORD-%s", randomHex(4)), CustomerId: prof.Id, CouponId: couponID,
 		CustomerEmail: u.Email, ShippingSnapshot: snapBytes, Subtotal: round2(subtotal),
 		DiscountAmount: round2(discount), TaxAmount: tax, ShippingAmount: round2(shipping), Total: total,
-		Status: "paid", PaymentStatus: "succeeded", PaidAt: now,
+		Status: "paid", PaymentStatus: "succeeded", PaidAt: &now,
 	}}
 	if err := orderMgr.Create(ctx, ord); err != nil {
 		return checkoutResult{}, err
@@ -338,7 +338,7 @@ func (s *service) executeCheckoutTx(ctx context.Context, tx operation.Transactio
 	}
 	if err := payMgr.Create(ctx, &orders.Payment{PaymentGenerated: orders.PaymentGenerated{
 		OrderId: ord.Id, Provider: "demo_card", TransactionId: fmt.Sprintf("TXN-%s", randomHex(6)),
-		Amount: total, Currency: "USD", Status: "succeeded", CardLast4: req.CardLast4, PaidAt: now,
+		Amount: total, Currency: "USD", Status: "succeeded", CardLast4: req.CardLast4, PaidAt: &now,
 	}}); err != nil {
 		return checkoutResult{}, err
 	}

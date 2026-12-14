@@ -23,12 +23,14 @@ func TestMakeMigrationsFailsOnASTDiagnostic(t *testing.T) {
 
 import "github.com/gosaz-dev/gosaz/schema"
 
+func computeScore() int64 { return 1 }
+
 type Bad struct { schema.BaseSchema }
 
 func (Bad) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("score", schema.Default(int64(1))),
+		schema.Int64Field("score", schema.Default(computeScore())),
 	}
 }
 func (Bad) Meta() schema.Meta { return schema.Meta{TableName: "bads"} }

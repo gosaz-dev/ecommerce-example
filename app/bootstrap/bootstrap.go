@@ -6,6 +6,7 @@ import (
 	stdlog "log"
 	"net/http"
 	"os"
+	"strings"
 
 	"github.com/gosaz-dev/ecommerce-example/app/accounts"
 	"github.com/gosaz-dev/ecommerce-example/app/cart"
@@ -33,6 +34,8 @@ func OpenDatabase(cfg *config.Config) (*db.DB, error) {
 	if err == nil {
 		if pingErr := database.PingContext(context.Background()); pingErr == nil {
 			return database, nil
+		} else {
+			err = pingErr
 		}
 		_ = database.Close()
 	}
@@ -98,6 +101,23 @@ func BuildServer(
 	}
 	if err := adminSite.RegisterExtension(ext); err != nil {
 		return nil, fmt.Errorf("register shop-dashboard extension: %w", err)
+	}
+	if err := adminSite.RegisterPlugin(ctx, &dashboard.ReportsPlugin{}); err != nil {
+		return nil, fmt.Errorf("register reports plugin: %w", err)
+	}
+
+	// Ensure the configured admin API path is exempt from browser CSRF checks
+	// even when GOSAZ_ADMIN_PATH mounts the admin under a custom prefix.
+	adminAPIPath := strings.TrimRight(settings.Admin.Path, "/") + "/api"
+	hasAdminAPIExempt := false
+	for _, p := range settings.Security.CSRFExemptPaths {
+		if p == adminAPIPath {
+			hasAdminAPIExempt = true
+			break
+		}
+	}
+	if !hasAdminAPIExempt {
+		settings.Security.CSRFExemptPaths = append(settings.Security.CSRFExemptPaths, adminAPIPath)
 	}
 
 	srv, err := server.NewServer(cfg, settings, logger, server.WithDatabase(database))

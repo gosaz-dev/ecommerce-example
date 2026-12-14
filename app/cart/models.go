@@ -135,8 +135,9 @@ func (Cart) Hooks() *schema.ModelHooks {
 				c.CreatedAt = now
 			}
 			c.UpdatedAt = now
-			if c.ExpiresAt.IsZero() {
-				c.ExpiresAt = now.Add(14 * 24 * time.Hour)
+			if c.ExpiresAt == nil || c.ExpiresAt.IsZero() {
+				exp := now.Add(14 * 24 * time.Hour)
+				c.ExpiresAt = &exp
 			}
 			if c.Status == "" {
 				c.Status = "active"
