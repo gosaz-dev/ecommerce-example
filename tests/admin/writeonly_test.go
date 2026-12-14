@@ -57,7 +57,7 @@ func TestAdminWriteOnlyFieldExcludedFromResponsesAndExport(t *testing.T) {
 	ui.Prefix = "/admin"
 	site.WithUIConfig(ui)
 	_, err := admin.RegisterWithSite(site, &admin.Config[SecretItem]{
-		ListDisplay: []admin.Field{admin.Computed("name"), admin.Computed("secret")},
+		ListDisplay: []admin.Field[SecretItem]{admin.Name[SecretItem]("name"), admin.Name[SecretItem]("secret")},
 	})
 	if err != nil {
 		t.Fatalf("register: %v", err)

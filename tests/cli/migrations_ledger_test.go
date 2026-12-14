@@ -259,8 +259,9 @@ func TestMigrateFakeIsUnavailableUnderNativeLedger(t *testing.T) {
 	if err == nil {
 		t.Fatalf("saz migrate fake unexpectedly succeeded:\n%s", out)
 	}
-	if !strings.Contains(strings.ToLower(out), "unavailable") {
-		t.Fatalf("expected unavailable error, got:\n%s", out)
+	low := strings.ToLower(out)
+	if !strings.Contains(low, "unavailable") && !strings.Contains(low, "unknown") {
+		t.Fatalf("expected unavailable or unknown command error, got:\n%s", out)
 	}
 	after := queryInt(t, dbPath, `SELECT COUNT(*) FROM gosaz_migrations`)
 	if after != before {

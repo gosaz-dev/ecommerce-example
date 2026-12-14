@@ -31,10 +31,10 @@ func TestAdminGoAPISiteAndConfig(t *testing.T) {
 	site.WithUIConfig(ui)
 
 	_, err := admin.RegisterWithSite(site, &admin.Config[catalog.Category]{
-		ListDisplay: []admin.Field{admin.Computed("name")},
-		ListFilter:  []admin.Field{admin.Computed("is_active")},
+		ListDisplay: []admin.Field[catalog.Category]{catalog.CategoryFields.Name},
+		ListFilter:  []admin.Field[catalog.Category]{catalog.CategoryFields.IsActive},
 		ListPerPage: 10,
-		SortableBy:  []admin.Field{admin.Computed("name")},
+		SortableBy:  []admin.Field[catalog.Category]{catalog.CategoryFields.Name},
 	})
 	if err != nil {
 		t.Fatalf("register: %v", err)

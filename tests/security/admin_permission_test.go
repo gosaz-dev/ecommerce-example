@@ -106,8 +106,8 @@ func TestAdminSearchAndExportOmitDeniedObjects(t *testing.T) {
 	ui.Prefix = "/admin"
 	site.WithUIConfig(ui)
 	_, err = admin.RegisterWithSite(site, &admin.Config[catalog.Product]{
-		ListDisplay:  []admin.Field{admin.Computed("name"), admin.Computed("sku")},
-		SearchFields: []admin.Field{admin.Computed("name"), admin.Computed("sku")},
+		ListDisplay:  []admin.Field[catalog.Product]{catalog.ProductFields.Name, catalog.ProductFields.Sku},
+		SearchFields: []admin.Field[catalog.Product]{catalog.ProductFields.Name, catalog.ProductFields.Sku},
 		HasViewPermission: func(ctx context.Context, modelAdmin *admin.Admin[catalog.Product], user interface{}, obj *catalog.Product) bool {
 			if obj == nil {
 				return true

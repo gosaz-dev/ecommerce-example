@@ -12,32 +12,48 @@ func RegisterAdmin(site *admin.Site) error {
 	var profileAdmin *admin.Admin[CustomerProfile]
 	var err error
 	profileAdmin, err = admin.RegisterWithSite(site, &admin.Config[CustomerProfile]{
-		ListDisplay: []admin.Field{
-			CustomerProfileFieldsInstance.Id,
-			CustomerProfileFieldsInstance.FullName,
-			CustomerProfileFieldsInstance.LoyaltyTier,
-			CustomerProfileFieldsInstance.TotalOrders,
-			CustomerProfileFieldsInstance.TotalSpent,
-			CustomerProfileFieldsInstance.AcceptsMarketing,
-			CustomerProfileFieldsInstance.CreatedAt,
+		Group: "Customers",
+		ListDisplay: []admin.Field[CustomerProfile]{
+			CustomerProfileFields.Id,
+			CustomerProfileFields.FullName,
+			CustomerProfileFields.LoyaltyTier,
+			CustomerProfileFields.TotalOrders,
+			CustomerProfileFields.TotalSpent,
+			CustomerProfileFields.AcceptsMarketing,
+			CustomerProfileFields.CreatedAt,
 		},
-		ListDisplayLinks: []admin.Field{
-			CustomerProfileFieldsInstance.Id,
-			CustomerProfileFieldsInstance.FullName,
+		ListDisplayLinks: []admin.Field[CustomerProfile]{
+			CustomerProfileFields.Id,
+			CustomerProfileFields.FullName,
 		},
-		ListFilter: []admin.Field{
-			CustomerProfileFieldsInstance.LoyaltyTier,
-			CustomerProfileFieldsInstance.AcceptsMarketing,
+		ListFilter: []admin.Field[CustomerProfile]{
+			CustomerProfileFields.LoyaltyTier,
+			CustomerProfileFields.AcceptsMarketing,
 		},
-		SearchFields: []admin.Field{
-			CustomerProfileFieldsInstance.FullName,
-			CustomerProfileFieldsInstance.Phone,
+		SearchFields: []admin.Field[CustomerProfile]{
+			CustomerProfileFields.FullName,
+			CustomerProfileFields.Phone,
 		},
-		ReadOnlyFields: []string{"total_orders", "total_spent", "created_at", "updated_at"},
-		Ordering:       []admin.Field{CustomerProfileFieldsInstance.CreatedAt.Desc()},
+		ReadOnlyFields: []admin.Field[CustomerProfile]{
+			CustomerProfileFields.TotalOrders,
+			CustomerProfileFields.TotalSpent,
+			CustomerProfileFields.CreatedAt,
+			CustomerProfileFields.UpdatedAt,
+		},
+		Ordering: []admin.Field[CustomerProfile]{admin.Desc(CustomerProfileFields.CreatedAt)},
 		Fieldsets: []admin.Fieldset[CustomerProfile]{
-			{Name: "Customer", Fields: []string{"user_id", "full_name", "phone", "default_currency", "accepts_marketing"}},
-			{Name: "Loyalty & Spend", Fields: []string{"loyalty_tier", "total_orders", "total_spent"}},
+			{Name: "Customer", Fields: []admin.Field[CustomerProfile]{
+				CustomerProfileFields.UserId,
+				CustomerProfileFields.FullName,
+				CustomerProfileFields.Phone,
+				CustomerProfileFields.DefaultCurrency,
+				CustomerProfileFields.AcceptsMarketing,
+			}},
+			{Name: "Loyalty & Spend", Fields: []admin.Field[CustomerProfile]{
+				CustomerProfileFields.LoyaltyTier,
+				CustomerProfileFields.TotalOrders,
+				CustomerProfileFields.TotalSpent,
+			}},
 		},
 		Actions: []admin.Action[CustomerProfile]{
 			{
@@ -59,25 +75,29 @@ func RegisterAdmin(site *admin.Site) error {
 	}
 
 	if _, err := admin.RegisterWithSite(site, &admin.Config[Address]{
-		ListDisplay: []admin.Field{
-			AddressFieldsInstance.Id,
-			AddressFieldsInstance.CustomerId,
-			AddressFieldsInstance.Label,
-			AddressFieldsInstance.RecipientName,
-			AddressFieldsInstance.City,
-			AddressFieldsInstance.CountryCode,
-			AddressFieldsInstance.IsDefaultShipping,
+		Group: "Customers",
+		ListDisplay: []admin.Field[Address]{
+			AddressFields.Id,
+			AddressFields.CustomerId,
+			AddressFields.Label,
+			AddressFields.RecipientName,
+			AddressFields.City,
+			AddressFields.CountryCode,
+			AddressFields.IsDefaultShipping,
 		},
-		ListFilter: []admin.Field{
-			AddressFieldsInstance.CountryCode,
-			AddressFieldsInstance.IsDefaultShipping,
+		ListFilter: []admin.Field[Address]{
+			AddressFields.CountryCode,
+			AddressFields.IsDefaultShipping,
 		},
-		SearchFields: []admin.Field{
-			AddressFieldsInstance.RecipientName,
-			AddressFieldsInstance.Line1,
-			AddressFieldsInstance.City,
+		SearchFields: []admin.Field[Address]{
+			AddressFields.RecipientName,
+			AddressFields.Line1,
+			AddressFields.City,
 		},
-		ReadOnlyFields: []string{"created_at", "updated_at"},
+		ReadOnlyFields: []admin.Field[Address]{
+			AddressFields.CreatedAt,
+			AddressFields.UpdatedAt,
+		},
 	}); err != nil {
 		return err
 	}

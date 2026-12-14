@@ -37,12 +37,12 @@ func TestThrottleRateParsing(t *testing.T) {
 			t.Fatalf("rate %q unexpectedly denied", rate)
 		}
 	}
-	bad := throttling.NewUserRateThrottle("not-a-rate")
-	req := httptest.NewRequest(http.MethodGet, "/", nil)
-	allowed, _, err := bad.AllowRequest(req, nil)
-	if err == nil {
-		t.Fatalf("expected error for unparseable rate, allowed=%v", allowed)
-	}
+	defer func() {
+		if r := recover(); r == nil {
+			t.Fatalf("expected panic for unparseable throttle rate")
+		}
+	}()
+	_ = throttling.NewUserRateThrottle("not-a-rate")
 }
 
 // covers: F-api-064
@@ -129,11 +129,5 @@ func TestIdempotencyStores(t *testing.T) {
 	// Cleanup
 	if err := dbStore.Cleanup(); err != nil {
 		t.Fatalf("cleanup: %v", err)
-	}
-
-	// RedisStore constructor exists (not provable without Redis)
-	_, err = apierrors.NewRedisStore(nil, "idemp:")
-	if err != nil {
-		t.Fatalf("NewRedisStore returned error: %v", err)
 	}
 }

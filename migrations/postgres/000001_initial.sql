@@ -21,7 +21,7 @@ CREATE TABLE IF NOT EXISTS addresses (
 CREATE TABLE IF NOT EXISTS api_keys (
     "id" BIGINT PRIMARY KEY GENERATED ALWAYS AS IDENTITY,
     "user_id" BIGINT NOT NULL,
-    "name" VARCHAR(100),
+    "name" VARCHAR(100) DEFAULT '',
     "key_hash" VARCHAR(64) NOT NULL UNIQUE,
     "created_at" TIMESTAMP WITH TIME ZONE DEFAULT now() NOT NULL
 );
@@ -394,3 +394,29 @@ CREATE INDEX IF NOT EXISTS idx_product_variants_product ON product_variants ("pr
 CREATE INDEX IF NOT EXISTS idx_products_category ON products ("category_id");
 
 CREATE INDEX IF NOT EXISTS idx_products_active_featured ON products ("is_active", "is_featured");
+
+COMMENT ON COLUMN "customer_profiles"."phone" IS 'E.164 format';
+
+COMMENT ON TABLE "orders" IS 'Customer orders';
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_api_keys_user_id'
+        AND conrelid = 'api_keys'::regclass
+    ) THEN
+        ALTER TABLE api_keys ADD CONSTRAINT fk_api_keys_user_id FOREIGN KEY ("user_id") REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION;
+    END IF;
+END $$;
+
+DO $$
+BEGIN
+    IF NOT EXISTS (
+        SELECT 1 FROM pg_constraint
+        WHERE conname = 'fk_customer_profiles_user_id'
+        AND conrelid = 'customer_profiles'::regclass
+    ) THEN
+        ALTER TABLE customer_profiles ADD CONSTRAINT fk_customer_profiles_user_id FOREIGN KEY ("user_id") REFERENCES users (id) ON DELETE CASCADE ON UPDATE NO ACTION;
+    END IF;
+END $$;

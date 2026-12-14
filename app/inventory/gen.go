@@ -3,27 +3,27 @@ package inventory
 
 import (
 	"time"
+
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-
 // InventoryLogGenerated struct definition
 type InventoryLogGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	ProductId int64 `json:"product_id" db:"product_id" validate:""`
-	VariantId int64 `json:"variant_id" db:"variant_id" validate:""`
-	ChangeType string `json:"change_type" db:"change_type" validate:"required,max=32"`
-	Delta int32 `json:"delta" db:"delta" validate:""`
-	QuantityBefore int32 `json:"quantity_before" db:"quantity_before" validate:""`
-	QuantityAfter int32 `json:"quantity_after" db:"quantity_after" validate:""`
-	ReferenceType string `json:"reference_type" db:"reference_type" validate:"max=32"`
-	ReferenceId int64 `json:"reference_id" db:"reference_id" validate:""`
-	ActorUserId int64 `json:"actor_user_id" db:"actor_user_id" validate:""`
-	Note string `json:"note" db:"note" validate:"max=255"`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
+	Id             int64     `json:"id" db:"id" validate:""`
+	ProductId      int64     `json:"product_id" db:"product_id" validate:""`
+	VariantId      int64     `json:"variant_id" db:"variant_id" validate:""`
+	ChangeType     string    `json:"change_type" db:"change_type" validate:"required,max=32"`
+	Delta          int32     `json:"delta" db:"delta" validate:""`
+	QuantityBefore int32     `json:"quantity_before" db:"quantity_before" validate:""`
+	QuantityAfter  int32     `json:"quantity_after" db:"quantity_after" validate:""`
+	ReferenceType  string    `json:"reference_type" db:"reference_type" validate:"max=32"`
+	ReferenceId    int64     `json:"reference_id" db:"reference_id" validate:""`
+	ActorUserId    int64     `json:"actor_user_id" db:"actor_user_id" validate:""`
+	Note           string    `json:"note" db:"note" validate:"max=255"`
+	CreatedAt      time.Time `json:"created_at" db:"created_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for InventoryLog.
@@ -46,8 +46,7 @@ func (InventoryLogGenerated) Fields() []schema.Field {
 
 // Relations returns the canonical schema relations for InventoryLog.
 func (InventoryLogGenerated) Relations() []schema.Relation {
-	return []schema.Relation{
-	}
+	return []schema.Relation{}
 }
 
 // Meta returns the table metadata for InventoryLog.
@@ -65,35 +64,34 @@ func (m *InventoryLog) Validate() error {
 // Uses generic orm.Manager[InventoryLog] and orm.BaseQuerySet[InventoryLog]
 var InventoryLogObjects = orm.MustNewManager[InventoryLog]("inventory_logs")
 
-// InventoryLogFields provides type-safe field access for InventoryLog
-type InventoryLogFields struct {
-	Id orm.Field[int64]
-	ProductId orm.Field[int64]
-	VariantId orm.Field[int64]
-	ChangeType orm.Field[string]
-	Delta orm.Field[int32]
-	QuantityBefore orm.Field[int32]
-	QuantityAfter orm.Field[int32]
-	ReferenceType orm.Field[string]
-	ReferenceId orm.Field[int64]
-	ActorUserId orm.Field[int64]
-	Note orm.Field[string]
-	CreatedAt orm.Field[time.Time]
+// InventoryLogFields provides type-safe, model-bound field references for InventoryLog.
+var InventoryLogFields = struct {
+	Id             orm.ModelField[InventoryLog, int64]
+	ProductId      orm.ModelField[InventoryLog, int64]
+	VariantId      orm.ModelField[InventoryLog, int64]
+	ChangeType     orm.ModelField[InventoryLog, string]
+	Delta          orm.ModelField[InventoryLog, int32]
+	QuantityBefore orm.ModelField[InventoryLog, int32]
+	QuantityAfter  orm.ModelField[InventoryLog, int32]
+	ReferenceType  orm.ModelField[InventoryLog, string]
+	ReferenceId    orm.ModelField[InventoryLog, int64]
+	ActorUserId    orm.ModelField[InventoryLog, int64]
+	Note           orm.ModelField[InventoryLog, string]
+	CreatedAt      orm.ModelField[InventoryLog, time.Time]
+}{
+	Id:             orm.NewModelField[InventoryLog, int64]("id", "inventory_logs"),
+	ProductId:      orm.NewModelField[InventoryLog, int64]("product_id", "inventory_logs"),
+	VariantId:      orm.NewModelField[InventoryLog, int64]("variant_id", "inventory_logs"),
+	ChangeType:     orm.NewModelField[InventoryLog, string]("change_type", "inventory_logs"),
+	Delta:          orm.NewModelField[InventoryLog, int32]("delta", "inventory_logs"),
+	QuantityBefore: orm.NewModelField[InventoryLog, int32]("quantity_before", "inventory_logs"),
+	QuantityAfter:  orm.NewModelField[InventoryLog, int32]("quantity_after", "inventory_logs"),
+	ReferenceType:  orm.NewModelField[InventoryLog, string]("reference_type", "inventory_logs"),
+	ReferenceId:    orm.NewModelField[InventoryLog, int64]("reference_id", "inventory_logs"),
+	ActorUserId:    orm.NewModelField[InventoryLog, int64]("actor_user_id", "inventory_logs"),
+	Note:           orm.NewModelField[InventoryLog, string]("note", "inventory_logs"),
+	CreatedAt:      orm.NewModelField[InventoryLog, time.Time]("created_at", "inventory_logs"),
 }
 
-var InventoryLogFieldsInstance = InventoryLogFields{
-	Id: orm.NewField[int64]("id", "inventory_logs"),
-	ProductId: orm.NewField[int64]("product_id", "inventory_logs"),
-	VariantId: orm.NewField[int64]("variant_id", "inventory_logs"),
-	ChangeType: orm.NewField[string]("change_type", "inventory_logs"),
-	Delta: orm.NewField[int32]("delta", "inventory_logs"),
-	QuantityBefore: orm.NewField[int32]("quantity_before", "inventory_logs"),
-	QuantityAfter: orm.NewField[int32]("quantity_after", "inventory_logs"),
-	ReferenceType: orm.NewField[string]("reference_type", "inventory_logs"),
-	ReferenceId: orm.NewField[int64]("reference_id", "inventory_logs"),
-	ActorUserId: orm.NewField[int64]("actor_user_id", "inventory_logs"),
-	Note: orm.NewField[string]("note", "inventory_logs"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "inventory_logs"),
-}
-
-
+// Deprecated: use InventoryLogFields. Removed in the next release.
+var InventoryLogFieldsInstance = InventoryLogFields

@@ -77,27 +77,19 @@ func TestBuildCmdServerCGOEnabled0(t *testing.T) {
 // covers: F-deployment-005, F-deployment-006
 func TestGosazGoDirective(t *testing.T) {
 	cache := gosazModCache(t)
-	// use module version from go.mod require line
+	// Locate github.com/gosaz-dev/gosaz via go list -m so both replaced and module-cache paths work.
 	root := findModuleRoot(t)
-	gomod, err := os.ReadFile(filepath.Join(root, "go.mod"))
+	listCmd := exec.Command("go", "list", "-m", "-f", "{{.Dir}}", "github.com/gosaz-dev/gosaz")
+	listCmd.Dir = root
+	dirOut, err := listCmd.CombinedOutput()
 	if err != nil {
-		t.Fatal(err)
+		t.Fatalf("go list -m github.com/gosaz-dev/gosaz: %v\n%s", err, string(dirOut))
 	}
-	version := ""
-	for _, line := range strings.Split(string(gomod), "\n") {
-		line = strings.TrimSpace(line)
-		if strings.HasPrefix(line, "github.com/gosaz-dev/gosaz ") {
-			fields := strings.Fields(line)
-			if len(fields) >= 2 {
-				version = fields[1]
-				break
-			}
-		}
+	modDir := strings.TrimSpace(string(dirOut))
+	if modDir == "" {
+		t.Fatalf("empty module dir for github.com/gosaz-dev/gosaz (GOMODCACHE=%s)", cache)
 	}
-	if version == "" {
-		t.Fatalf("could not find gosaz version in go.mod")
-	}
-	modGoMod := filepath.Join(cache, "github.com/gosaz-dev/gosaz@"+version, "go.mod")
+	modGoMod := filepath.Join(modDir, "go.mod")
 	b, err := os.ReadFile(modGoMod)
 	if err != nil {
 		t.Fatalf("read gosaz go.mod: %v", err)

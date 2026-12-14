@@ -422,7 +422,7 @@ func (s *service) currentCustomerProfile(r *http.Request) (*accounts.CustomerPro
 // so every route of a scoped viewset only sees the requesting user's records.
 type ownerScopedManager[T any] struct {
 	*orm.Manager[T]
-	field   orm.Field[int64]
+	field   orm.ModelField[T, int64]
 	ownerID int64
 }
 
@@ -567,7 +567,7 @@ func (v *customerAddressViewSet) ownerView(r *http.Request) (*api.BaseViewSet, i
 	}
 	base := scopedBase(v.AddressViewSet.BaseViewSet, ownerScopedManager[accounts.Address]{
 		Manager: v.svc.addresses,
-		field:   accounts.AddressFieldsInstance.CustomerId,
+		field:   accounts.AddressFields.CustomerId,
 		ownerID: ownerID,
 	})
 	return base, ownerID
@@ -627,7 +627,7 @@ func (v *customerOrderViewSet) ownerView(r *http.Request) (*api.BaseViewSet, int
 	}
 	base := scopedBase(v.OrderViewSet.BaseViewSet, ownerScopedManager[orders.Order]{
 		Manager: v.svc.orders,
-		field:   orders.OrderFieldsInstance.CustomerId,
+		field:   orders.OrderFields.CustomerId,
 		ownerID: ownerID,
 	})
 	return base, ownerID

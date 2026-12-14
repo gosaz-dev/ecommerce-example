@@ -3,37 +3,37 @@ package orders
 
 import (
 	"time"
+
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-
 // OrderGenerated struct definition
 type OrderGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	PublicId string `json:"public_id" db:"public_id" validate:"omitempty,uuid"`
-	OrderNumber string `json:"order_number" db:"order_number" validate:"required,unique,max=40"`
-	CustomerId int64 `json:"customer_id" db:"customer_id" validate:""`
-	CouponId int64 `json:"coupon_id" db:"coupon_id" validate:""`
-	CustomerEmail string `json:"customer_email" db:"customer_email" validate:"required,email,max=255"`
-	ShippingSnapshot []byte `json:"shipping_snapshot" db:"shipping_snapshot" validate:""`
-	Subtotal float64 `json:"subtotal" db:"subtotal" validate:""`
-	DiscountAmount float64 `json:"discount_amount" db:"discount_amount" validate:""`
-	TaxAmount float64 `json:"tax_amount" db:"tax_amount" validate:""`
-	ShippingAmount float64 `json:"shipping_amount" db:"shipping_amount" validate:""`
-	Total float64 `json:"total" db:"total" validate:""`
-	Status string `json:"status" db:"status" validate:"required,oneof=pending paid processing shipped delivered cancelled refunded,max=24"`
-	PaymentStatus string `json:"payment_status" db:"payment_status" validate:"required,max=24"`
-	TrackingNumber string `json:"tracking_number" db:"tracking_number" validate:"max=100"`
-	Carrier string `json:"carrier" db:"carrier" validate:"max=64"`
-	PaidAt time.Time `json:"paid_at" db:"paid_at" validate:""`
-	ShippedAt time.Time `json:"shipped_at" db:"shipped_at" validate:""`
-	DeliveredAt time.Time `json:"delivered_at" db:"delivered_at" validate:""`
-	CancelledAt time.Time `json:"cancelled_at" db:"cancelled_at" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at" validate:""`
+	Id               int64      `json:"id" db:"id" validate:""`
+	PublicId         string     `json:"public_id" db:"public_id" validate:"omitempty,uuid"`
+	OrderNumber      string     `json:"order_number" db:"order_number" validate:"required,unique,max=40"`
+	CustomerId       int64      `json:"customer_id" db:"customer_id" validate:""`
+	CouponId         int64      `json:"coupon_id" db:"coupon_id" validate:""`
+	CustomerEmail    string     `json:"customer_email" db:"customer_email" validate:"required,email,max=255"`
+	ShippingSnapshot []byte     `json:"shipping_snapshot" db:"shipping_snapshot" validate:""`
+	Subtotal         float64    `json:"subtotal" db:"subtotal" validate:""`
+	DiscountAmount   float64    `json:"discount_amount" db:"discount_amount" validate:""`
+	TaxAmount        float64    `json:"tax_amount" db:"tax_amount" validate:""`
+	ShippingAmount   float64    `json:"shipping_amount" db:"shipping_amount" validate:""`
+	Total            float64    `json:"total" db:"total" validate:""`
+	Status           string     `json:"status" db:"status" validate:"required,oneof=pending paid processing shipped delivered cancelled refunded,max=24"`
+	PaymentStatus    string     `json:"payment_status" db:"payment_status" validate:"required,max=24"`
+	TrackingNumber   string     `json:"tracking_number" db:"tracking_number" validate:"max=100"`
+	Carrier          string     `json:"carrier" db:"carrier" validate:"max=64"`
+	PaidAt           *time.Time `json:"paid_at" db:"paid_at" validate:""`
+	ShippedAt        *time.Time `json:"shipped_at" db:"shipped_at" validate:""`
+	DeliveredAt      *time.Time `json:"delivered_at" db:"delivered_at" validate:""`
+	CancelledAt      *time.Time `json:"cancelled_at" db:"cancelled_at" validate:""`
+	CreatedAt        time.Time  `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt        time.Time  `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Order.
@@ -47,9 +47,9 @@ func (OrderGenerated) Fields() []schema.Field {
 		schema.EmailField("customer_email", schema.Required(), schema.MaxLength(255)),
 		schema.JSONField("shipping_snapshot", schema.Optional()),
 		schema.DecimalField("subtotal", schema.Required()),
-		schema.DecimalField("discount_amount", schema.Required(), schema.Default(0)),
-		schema.DecimalField("tax_amount", schema.Required(), schema.Default(0)),
-		schema.DecimalField("shipping_amount", schema.Required(), schema.Default(0)),
+		schema.DecimalField("discount_amount", schema.Required(), schema.Default(0.0)),
+		schema.DecimalField("tax_amount", schema.Required(), schema.Default(0.0)),
+		schema.DecimalField("shipping_amount", schema.Required(), schema.Default(0.0)),
 		schema.DecimalField("total", schema.Required()),
 		schema.StringField("status", schema.Required(), schema.MaxLength(24), schema.Default("pending")),
 		schema.StringField("payment_status", schema.Required(), schema.MaxLength(24), schema.Default("pending")),
@@ -66,8 +66,7 @@ func (OrderGenerated) Fields() []schema.Field {
 
 // Relations returns the canonical schema relations for Order.
 func (OrderGenerated) Relations() []schema.Relation {
-	return []schema.Relation{
-	}
+	return []schema.Relation{}
 }
 
 // Meta returns the table metadata for Order.
@@ -85,71 +84,71 @@ func (m *Order) Validate() error {
 // Uses generic orm.Manager[Order] and orm.BaseQuerySet[Order]
 var OrderObjects = orm.MustNewManager[Order]("orders")
 
-// OrderFields provides type-safe field access for Order
-type OrderFields struct {
-	Id orm.Field[int64]
-	PublicId orm.Field[string]
-	OrderNumber orm.Field[string]
-	CustomerId orm.Field[int64]
-	CouponId orm.Field[int64]
-	CustomerEmail orm.Field[string]
-	ShippingSnapshot orm.Field[[]byte]
-	Subtotal orm.Field[float64]
-	DiscountAmount orm.Field[float64]
-	TaxAmount orm.Field[float64]
-	ShippingAmount orm.Field[float64]
-	Total orm.Field[float64]
-	Status orm.Field[string]
-	PaymentStatus orm.Field[string]
-	TrackingNumber orm.Field[string]
-	Carrier orm.Field[string]
-	PaidAt orm.Field[time.Time]
-	ShippedAt orm.Field[time.Time]
-	DeliveredAt orm.Field[time.Time]
-	CancelledAt orm.Field[time.Time]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// OrderFields provides type-safe, model-bound field references for Order.
+var OrderFields = struct {
+	Id               orm.ModelField[Order, int64]
+	PublicId         orm.ModelField[Order, string]
+	OrderNumber      orm.ModelField[Order, string]
+	CustomerId       orm.ModelField[Order, int64]
+	CouponId         orm.ModelField[Order, int64]
+	CustomerEmail    orm.ModelField[Order, string]
+	ShippingSnapshot orm.ModelField[Order, []byte]
+	Subtotal         orm.ModelField[Order, float64]
+	DiscountAmount   orm.ModelField[Order, float64]
+	TaxAmount        orm.ModelField[Order, float64]
+	ShippingAmount   orm.ModelField[Order, float64]
+	Total            orm.ModelField[Order, float64]
+	Status           orm.ModelField[Order, string]
+	PaymentStatus    orm.ModelField[Order, string]
+	TrackingNumber   orm.ModelField[Order, string]
+	Carrier          orm.ModelField[Order, string]
+	PaidAt           orm.ModelField[Order, *time.Time]
+	ShippedAt        orm.ModelField[Order, *time.Time]
+	DeliveredAt      orm.ModelField[Order, *time.Time]
+	CancelledAt      orm.ModelField[Order, *time.Time]
+	CreatedAt        orm.ModelField[Order, time.Time]
+	UpdatedAt        orm.ModelField[Order, time.Time]
+}{
+	Id:               orm.NewModelField[Order, int64]("id", "orders"),
+	PublicId:         orm.NewModelField[Order, string]("public_id", "orders"),
+	OrderNumber:      orm.NewModelField[Order, string]("order_number", "orders"),
+	CustomerId:       orm.NewModelField[Order, int64]("customer_id", "orders"),
+	CouponId:         orm.NewModelField[Order, int64]("coupon_id", "orders"),
+	CustomerEmail:    orm.NewModelField[Order, string]("customer_email", "orders"),
+	ShippingSnapshot: orm.NewModelField[Order, []byte]("shipping_snapshot", "orders"),
+	Subtotal:         orm.NewModelField[Order, float64]("subtotal", "orders"),
+	DiscountAmount:   orm.NewModelField[Order, float64]("discount_amount", "orders"),
+	TaxAmount:        orm.NewModelField[Order, float64]("tax_amount", "orders"),
+	ShippingAmount:   orm.NewModelField[Order, float64]("shipping_amount", "orders"),
+	Total:            orm.NewModelField[Order, float64]("total", "orders"),
+	Status:           orm.NewModelField[Order, string]("status", "orders"),
+	PaymentStatus:    orm.NewModelField[Order, string]("payment_status", "orders"),
+	TrackingNumber:   orm.NewModelField[Order, string]("tracking_number", "orders"),
+	Carrier:          orm.NewModelField[Order, string]("carrier", "orders"),
+	PaidAt:           orm.NewModelField[Order, *time.Time]("paid_at", "orders"),
+	ShippedAt:        orm.NewModelField[Order, *time.Time]("shipped_at", "orders"),
+	DeliveredAt:      orm.NewModelField[Order, *time.Time]("delivered_at", "orders"),
+	CancelledAt:      orm.NewModelField[Order, *time.Time]("cancelled_at", "orders"),
+	CreatedAt:        orm.NewModelField[Order, time.Time]("created_at", "orders"),
+	UpdatedAt:        orm.NewModelField[Order, time.Time]("updated_at", "orders"),
 }
 
-var OrderFieldsInstance = OrderFields{
-	Id: orm.NewField[int64]("id", "orders"),
-	PublicId: orm.NewField[string]("public_id", "orders"),
-	OrderNumber: orm.NewField[string]("order_number", "orders"),
-	CustomerId: orm.NewField[int64]("customer_id", "orders"),
-	CouponId: orm.NewField[int64]("coupon_id", "orders"),
-	CustomerEmail: orm.NewField[string]("customer_email", "orders"),
-	ShippingSnapshot: orm.NewField[[]byte]("shipping_snapshot", "orders"),
-	Subtotal: orm.NewField[float64]("subtotal", "orders"),
-	DiscountAmount: orm.NewField[float64]("discount_amount", "orders"),
-	TaxAmount: orm.NewField[float64]("tax_amount", "orders"),
-	ShippingAmount: orm.NewField[float64]("shipping_amount", "orders"),
-	Total: orm.NewField[float64]("total", "orders"),
-	Status: orm.NewField[string]("status", "orders"),
-	PaymentStatus: orm.NewField[string]("payment_status", "orders"),
-	TrackingNumber: orm.NewField[string]("tracking_number", "orders"),
-	Carrier: orm.NewField[string]("carrier", "orders"),
-	PaidAt: orm.NewField[time.Time]("paid_at", "orders"),
-	ShippedAt: orm.NewField[time.Time]("shipped_at", "orders"),
-	DeliveredAt: orm.NewField[time.Time]("delivered_at", "orders"),
-	CancelledAt: orm.NewField[time.Time]("cancelled_at", "orders"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "orders"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "orders"),
-}
-
+// Deprecated: use OrderFields. Removed in the next release.
+var OrderFieldsInstance = OrderFields
 
 // OrderItemGenerated struct definition
 type OrderItemGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	OrderId int64 `json:"order_id" db:"order_id" validate:""`
-	ProductId int64 `json:"product_id" db:"product_id" validate:""`
-	VariantId int64 `json:"variant_id" db:"variant_id" validate:""`
-	ProductName string `json:"product_name" db:"product_name" validate:"required,max=200"`
-	Sku string `json:"sku" db:"sku" validate:"required,max=64"`
-	VariantName string `json:"variant_name" db:"variant_name" validate:"max=150"`
-	Quantity int32 `json:"quantity" db:"quantity" validate:""`
-	UnitPrice float64 `json:"unit_price" db:"unit_price" validate:""`
-	LineTotal float64 `json:"line_total" db:"line_total" validate:""`
+	Id          int64   `json:"id" db:"id" validate:""`
+	OrderId     int64   `json:"order_id" db:"order_id" validate:""`
+	ProductId   int64   `json:"product_id" db:"product_id" validate:""`
+	VariantId   int64   `json:"variant_id" db:"variant_id" validate:""`
+	ProductName string  `json:"product_name" db:"product_name" validate:"required,max=200"`
+	Sku         string  `json:"sku" db:"sku" validate:"required,max=64"`
+	VariantName string  `json:"variant_name" db:"variant_name" validate:"max=150"`
+	Quantity    int32   `json:"quantity" db:"quantity" validate:""`
+	UnitPrice   float64 `json:"unit_price" db:"unit_price" validate:""`
+	LineTotal   float64 `json:"line_total" db:"line_total" validate:""`
 }
 
 // Fields returns the canonical schema fields for OrderItem.
@@ -190,47 +189,47 @@ func (m *OrderItem) Validate() error {
 // Uses generic orm.Manager[OrderItem] and orm.BaseQuerySet[OrderItem]
 var OrderItemObjects = orm.MustNewManager[OrderItem]("order_items")
 
-// OrderItemFields provides type-safe field access for OrderItem
-type OrderItemFields struct {
-	Id orm.Field[int64]
-	OrderId orm.Field[int64]
-	ProductId orm.Field[int64]
-	VariantId orm.Field[int64]
-	ProductName orm.Field[string]
-	Sku orm.Field[string]
-	VariantName orm.Field[string]
-	Quantity orm.Field[int32]
-	UnitPrice orm.Field[float64]
-	LineTotal orm.Field[float64]
+// OrderItemFields provides type-safe, model-bound field references for OrderItem.
+var OrderItemFields = struct {
+	Id          orm.ModelField[OrderItem, int64]
+	OrderId     orm.ModelField[OrderItem, int64]
+	ProductId   orm.ModelField[OrderItem, int64]
+	VariantId   orm.ModelField[OrderItem, int64]
+	ProductName orm.ModelField[OrderItem, string]
+	Sku         orm.ModelField[OrderItem, string]
+	VariantName orm.ModelField[OrderItem, string]
+	Quantity    orm.ModelField[OrderItem, int32]
+	UnitPrice   orm.ModelField[OrderItem, float64]
+	LineTotal   orm.ModelField[OrderItem, float64]
+}{
+	Id:          orm.NewModelField[OrderItem, int64]("id", "order_items"),
+	OrderId:     orm.NewModelField[OrderItem, int64]("order_id", "order_items"),
+	ProductId:   orm.NewModelField[OrderItem, int64]("product_id", "order_items"),
+	VariantId:   orm.NewModelField[OrderItem, int64]("variant_id", "order_items"),
+	ProductName: orm.NewModelField[OrderItem, string]("product_name", "order_items"),
+	Sku:         orm.NewModelField[OrderItem, string]("sku", "order_items"),
+	VariantName: orm.NewModelField[OrderItem, string]("variant_name", "order_items"),
+	Quantity:    orm.NewModelField[OrderItem, int32]("quantity", "order_items"),
+	UnitPrice:   orm.NewModelField[OrderItem, float64]("unit_price", "order_items"),
+	LineTotal:   orm.NewModelField[OrderItem, float64]("line_total", "order_items"),
 }
 
-var OrderItemFieldsInstance = OrderItemFields{
-	Id: orm.NewField[int64]("id", "order_items"),
-	OrderId: orm.NewField[int64]("order_id", "order_items"),
-	ProductId: orm.NewField[int64]("product_id", "order_items"),
-	VariantId: orm.NewField[int64]("variant_id", "order_items"),
-	ProductName: orm.NewField[string]("product_name", "order_items"),
-	Sku: orm.NewField[string]("sku", "order_items"),
-	VariantName: orm.NewField[string]("variant_name", "order_items"),
-	Quantity: orm.NewField[int32]("quantity", "order_items"),
-	UnitPrice: orm.NewField[float64]("unit_price", "order_items"),
-	LineTotal: orm.NewField[float64]("line_total", "order_items"),
-}
-
+// Deprecated: use OrderItemFields. Removed in the next release.
+var OrderItemFieldsInstance = OrderItemFields
 
 // PaymentGenerated struct definition
 type PaymentGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	OrderId int64 `json:"order_id" db:"order_id" validate:""`
-	Provider string `json:"provider" db:"provider" validate:"required,max=40"`
-	TransactionId string `json:"transaction_id" db:"transaction_id" validate:"required,unique,max=100"`
-	Amount float64 `json:"amount" db:"amount" validate:""`
-	Currency string `json:"currency" db:"currency" validate:"required,max=8"`
-	Status string `json:"status" db:"status" validate:"required,max=24"`
-	CardLast4 string `json:"card_last4" db:"card_last4" validate:"max=4"`
-	PaidAt time.Time `json:"paid_at" db:"paid_at" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
+	Id            int64      `json:"id" db:"id" validate:""`
+	OrderId       int64      `json:"order_id" db:"order_id" validate:""`
+	Provider      string     `json:"provider" db:"provider" validate:"required,max=40"`
+	TransactionId string     `json:"transaction_id" db:"transaction_id" validate:"required,unique,max=100"`
+	Amount        float64    `json:"amount" db:"amount" validate:""`
+	Currency      string     `json:"currency" db:"currency" validate:"required,max=8"`
+	Status        string     `json:"status" db:"status" validate:"required,max=24"`
+	CardLast4     string     `json:"card_last4" db:"card_last4" validate:"max=4"`
+	PaidAt        *time.Time `json:"paid_at" db:"paid_at" validate:""`
+	CreatedAt     time.Time  `json:"created_at" db:"created_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Payment.
@@ -271,31 +270,30 @@ func (m *Payment) Validate() error {
 // Uses generic orm.Manager[Payment] and orm.BaseQuerySet[Payment]
 var PaymentObjects = orm.MustNewManager[Payment]("payments")
 
-// PaymentFields provides type-safe field access for Payment
-type PaymentFields struct {
-	Id orm.Field[int64]
-	OrderId orm.Field[int64]
-	Provider orm.Field[string]
-	TransactionId orm.Field[string]
-	Amount orm.Field[float64]
-	Currency orm.Field[string]
-	Status orm.Field[string]
-	CardLast4 orm.Field[string]
-	PaidAt orm.Field[time.Time]
-	CreatedAt orm.Field[time.Time]
+// PaymentFields provides type-safe, model-bound field references for Payment.
+var PaymentFields = struct {
+	Id            orm.ModelField[Payment, int64]
+	OrderId       orm.ModelField[Payment, int64]
+	Provider      orm.ModelField[Payment, string]
+	TransactionId orm.ModelField[Payment, string]
+	Amount        orm.ModelField[Payment, float64]
+	Currency      orm.ModelField[Payment, string]
+	Status        orm.ModelField[Payment, string]
+	CardLast4     orm.ModelField[Payment, string]
+	PaidAt        orm.ModelField[Payment, *time.Time]
+	CreatedAt     orm.ModelField[Payment, time.Time]
+}{
+	Id:            orm.NewModelField[Payment, int64]("id", "payments"),
+	OrderId:       orm.NewModelField[Payment, int64]("order_id", "payments"),
+	Provider:      orm.NewModelField[Payment, string]("provider", "payments"),
+	TransactionId: orm.NewModelField[Payment, string]("transaction_id", "payments"),
+	Amount:        orm.NewModelField[Payment, float64]("amount", "payments"),
+	Currency:      orm.NewModelField[Payment, string]("currency", "payments"),
+	Status:        orm.NewModelField[Payment, string]("status", "payments"),
+	CardLast4:     orm.NewModelField[Payment, string]("card_last4", "payments"),
+	PaidAt:        orm.NewModelField[Payment, *time.Time]("paid_at", "payments"),
+	CreatedAt:     orm.NewModelField[Payment, time.Time]("created_at", "payments"),
 }
 
-var PaymentFieldsInstance = PaymentFields{
-	Id: orm.NewField[int64]("id", "payments"),
-	OrderId: orm.NewField[int64]("order_id", "payments"),
-	Provider: orm.NewField[string]("provider", "payments"),
-	TransactionId: orm.NewField[string]("transaction_id", "payments"),
-	Amount: orm.NewField[float64]("amount", "payments"),
-	Currency: orm.NewField[string]("currency", "payments"),
-	Status: orm.NewField[string]("status", "payments"),
-	CardLast4: orm.NewField[string]("card_last4", "payments"),
-	PaidAt: orm.NewField[time.Time]("paid_at", "payments"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "payments"),
-}
-
-
+// Deprecated: use PaymentFields. Removed in the next release.
+var PaymentFieldsInstance = PaymentFields

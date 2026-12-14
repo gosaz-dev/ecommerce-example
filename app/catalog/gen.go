@@ -3,26 +3,26 @@ package catalog
 
 import (
 	"time"
+
 	"github.com/gosaz-dev/gosaz/orm"
 	"github.com/gosaz-dev/gosaz/schema"
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-
 // CategoryGenerated struct definition
 type CategoryGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	ParentId int64 `json:"parent_id" db:"parent_id" validate:""`
-	Name string `json:"name" db:"name" validate:"required,max=120"`
-	Slug string `json:"slug" db:"slug" validate:"required,unique,max=140"`
-	Description string `json:"description" db:"description" validate:""`
-	ImageUrl string `json:"image_url" db:"image_url" validate:"omitempty,url,max=500"`
-	SortOrder int32 `json:"sort_order" db:"sort_order" validate:""`
-	Level int32 `json:"level" db:"level" validate:""`
-	IsActive bool `json:"is_active" db:"is_active" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at" validate:""`
+	Id          int64     `json:"id" db:"id" validate:""`
+	ParentId    int64     `json:"parent_id" db:"parent_id" validate:""`
+	Name        string    `json:"name" db:"name" validate:"required,max=120"`
+	Slug        string    `json:"slug" db:"slug" validate:"required,unique,max=140"`
+	Description string    `json:"description" db:"description" validate:""`
+	ImageUrl    string    `json:"image_url" db:"image_url" validate:"omitempty,url,max=500"`
+	SortOrder   int32     `json:"sort_order" db:"sort_order" validate:""`
+	Level       int32     `json:"level" db:"level" validate:""`
+	IsActive    bool      `json:"is_active" db:"is_active" validate:""`
+	CreatedAt   time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Category.
@@ -64,42 +64,42 @@ func (m *Category) Validate() error {
 // Uses generic orm.Manager[Category] and orm.BaseQuerySet[Category]
 var CategoryObjects = orm.MustNewManager[Category]("categories")
 
-// CategoryFields provides type-safe field access for Category
-type CategoryFields struct {
-	Id orm.Field[int64]
-	ParentId orm.Field[int64]
-	Name orm.Field[string]
-	Slug orm.Field[string]
-	Description orm.Field[string]
-	ImageUrl orm.Field[string]
-	SortOrder orm.Field[int32]
-	Level orm.Field[int32]
-	IsActive orm.Field[bool]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// CategoryFields provides type-safe, model-bound field references for Category.
+var CategoryFields = struct {
+	Id          orm.ModelField[Category, int64]
+	ParentId    orm.ModelField[Category, int64]
+	Name        orm.ModelField[Category, string]
+	Slug        orm.ModelField[Category, string]
+	Description orm.ModelField[Category, string]
+	ImageUrl    orm.ModelField[Category, string]
+	SortOrder   orm.ModelField[Category, int32]
+	Level       orm.ModelField[Category, int32]
+	IsActive    orm.ModelField[Category, bool]
+	CreatedAt   orm.ModelField[Category, time.Time]
+	UpdatedAt   orm.ModelField[Category, time.Time]
+}{
+	Id:          orm.NewModelField[Category, int64]("id", "categories"),
+	ParentId:    orm.NewModelField[Category, int64]("parent_id", "categories"),
+	Name:        orm.NewModelField[Category, string]("name", "categories"),
+	Slug:        orm.NewModelField[Category, string]("slug", "categories"),
+	Description: orm.NewModelField[Category, string]("description", "categories"),
+	ImageUrl:    orm.NewModelField[Category, string]("image_url", "categories"),
+	SortOrder:   orm.NewModelField[Category, int32]("sort_order", "categories"),
+	Level:       orm.NewModelField[Category, int32]("level", "categories"),
+	IsActive:    orm.NewModelField[Category, bool]("is_active", "categories"),
+	CreatedAt:   orm.NewModelField[Category, time.Time]("created_at", "categories"),
+	UpdatedAt:   orm.NewModelField[Category, time.Time]("updated_at", "categories"),
 }
 
-var CategoryFieldsInstance = CategoryFields{
-	Id: orm.NewField[int64]("id", "categories"),
-	ParentId: orm.NewField[int64]("parent_id", "categories"),
-	Name: orm.NewField[string]("name", "categories"),
-	Slug: orm.NewField[string]("slug", "categories"),
-	Description: orm.NewField[string]("description", "categories"),
-	ImageUrl: orm.NewField[string]("image_url", "categories"),
-	SortOrder: orm.NewField[int32]("sort_order", "categories"),
-	Level: orm.NewField[int32]("level", "categories"),
-	IsActive: orm.NewField[bool]("is_active", "categories"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "categories"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "categories"),
-}
-
+// Deprecated: use CategoryFields. Removed in the next release.
+var CategoryFieldsInstance = CategoryFields
 
 // TagGenerated struct definition
 type TagGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	Name string `json:"name" db:"name" validate:"required,max=64"`
-	Slug string `json:"slug" db:"slug" validate:"required,unique,max=80"`
+	Id    int64  `json:"id" db:"id" validate:""`
+	Name  string `json:"name" db:"name" validate:"required,max=64"`
+	Slug  string `json:"slug" db:"slug" validate:"required,unique,max=80"`
 	Color string `json:"color" db:"color" validate:"required,max=16,min=4"`
 }
 
@@ -115,8 +115,7 @@ func (TagGenerated) Fields() []schema.Field {
 
 // Relations returns the canonical schema relations for Tag.
 func (TagGenerated) Relations() []schema.Relation {
-	return []schema.Relation{
-	}
+	return []schema.Relation{}
 }
 
 // Meta returns the table metadata for Tag.
@@ -134,28 +133,28 @@ func (m *Tag) Validate() error {
 // Uses generic orm.Manager[Tag] and orm.BaseQuerySet[Tag]
 var TagObjects = orm.MustNewManager[Tag]("tags")
 
-// TagFields provides type-safe field access for Tag
-type TagFields struct {
-	Id orm.Field[int64]
-	Name orm.Field[string]
-	Slug orm.Field[string]
-	Color orm.Field[string]
+// TagFields provides type-safe, model-bound field references for Tag.
+var TagFields = struct {
+	Id    orm.ModelField[Tag, int64]
+	Name  orm.ModelField[Tag, string]
+	Slug  orm.ModelField[Tag, string]
+	Color orm.ModelField[Tag, string]
+}{
+	Id:    orm.NewModelField[Tag, int64]("id", "tags"),
+	Name:  orm.NewModelField[Tag, string]("name", "tags"),
+	Slug:  orm.NewModelField[Tag, string]("slug", "tags"),
+	Color: orm.NewModelField[Tag, string]("color", "tags"),
 }
 
-var TagFieldsInstance = TagFields{
-	Id: orm.NewField[int64]("id", "tags"),
-	Name: orm.NewField[string]("name", "tags"),
-	Slug: orm.NewField[string]("slug", "tags"),
-	Color: orm.NewField[string]("color", "tags"),
-}
-
+// Deprecated: use TagFields. Removed in the next release.
+var TagFieldsInstance = TagFields
 
 // ProductTagGenerated struct definition
 type ProductTagGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
+	Id        int64 `json:"id" db:"id" validate:""`
 	ProductId int64 `json:"product_id" db:"product_id" validate:""`
-	TagId int64 `json:"tag_id" db:"tag_id" validate:""`
+	TagId     int64 `json:"tag_id" db:"tag_id" validate:""`
 }
 
 // Fields returns the canonical schema fields for ProductTag.
@@ -190,44 +189,44 @@ func (m *ProductTag) Validate() error {
 // Uses generic orm.Manager[ProductTag] and orm.BaseQuerySet[ProductTag]
 var ProductTagObjects = orm.MustNewManager[ProductTag]("product_tags")
 
-// ProductTagFields provides type-safe field access for ProductTag
-type ProductTagFields struct {
-	Id orm.Field[int64]
-	ProductId orm.Field[int64]
-	TagId orm.Field[int64]
+// ProductTagFields provides type-safe, model-bound field references for ProductTag.
+var ProductTagFields = struct {
+	Id        orm.ModelField[ProductTag, int64]
+	ProductId orm.ModelField[ProductTag, int64]
+	TagId     orm.ModelField[ProductTag, int64]
+}{
+	Id:        orm.NewModelField[ProductTag, int64]("id", "product_tags"),
+	ProductId: orm.NewModelField[ProductTag, int64]("product_id", "product_tags"),
+	TagId:     orm.NewModelField[ProductTag, int64]("tag_id", "product_tags"),
 }
 
-var ProductTagFieldsInstance = ProductTagFields{
-	Id: orm.NewField[int64]("id", "product_tags"),
-	ProductId: orm.NewField[int64]("product_id", "product_tags"),
-	TagId: orm.NewField[int64]("tag_id", "product_tags"),
-}
-
+// Deprecated: use ProductTagFields. Removed in the next release.
+var ProductTagFieldsInstance = ProductTagFields
 
 // ProductGenerated struct definition
 type ProductGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	CategoryId int64 `json:"category_id" db:"category_id" validate:""`
-	Name string `json:"name" db:"name" validate:"required,max=200"`
-	Slug string `json:"slug" db:"slug" validate:"required,unique,max=220"`
-	Sku string `json:"sku" db:"sku" validate:"required,unique,max=64"`
-	ShortDescription string `json:"short_description" db:"short_description" validate:"max=280"`
-	Description string `json:"description" db:"description" validate:""`
-	ImageUrl string `json:"image_url" db:"image_url" validate:"max=500"`
-	Price float64 `json:"price" db:"price" validate:""`
-	CompareAtPrice float64 `json:"compare_at_price" db:"compare_at_price" validate:""`
-	CostPrice float64 `json:"cost_price" db:"cost_price" validate:"decimal_max_digits=10,decimal_places=2"`
-	WeightGrams float32 `json:"weight_grams" db:"weight_grams" validate:"gte=0"`
-	ReleasedOn time.Time `json:"released_on" db:"released_on" validate:""`
-	ViewCount int32 `json:"view_count" db:"view_count" validate:""`
-	StockQuantity int32 `json:"stock_quantity" db:"stock_quantity" validate:""`
-	IsActive bool `json:"is_active" db:"is_active" validate:""`
-	IsFeatured bool `json:"is_featured" db:"is_featured" validate:""`
-	RatingAverage float64 `json:"rating_average" db:"rating_average" validate:""`
-	RatingCount int32 `json:"rating_count" db:"rating_count" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt time.Time `json:"updated_at" db:"updated_at" validate:""`
+	Id               int64      `json:"id" db:"id" validate:""`
+	CategoryId       int64      `json:"category_id" db:"category_id" validate:""`
+	Name             string     `json:"name" db:"name" validate:"required,max=200"`
+	Slug             string     `json:"slug" db:"slug" validate:"required,unique,max=220"`
+	Sku              string     `json:"sku" db:"sku" validate:"required,unique,max=64"`
+	ShortDescription string     `json:"short_description" db:"short_description" validate:"max=280"`
+	Description      string     `json:"description" db:"description" validate:""`
+	ImageUrl         string     `json:"image_url" db:"image_url" validate:"max=500"`
+	Price            float64    `json:"price" db:"price" validate:""`
+	CompareAtPrice   float64    `json:"compare_at_price" db:"compare_at_price" validate:""`
+	CostPrice        float64    `json:"cost_price" db:"cost_price" validate:"decimal_max_digits=10,decimal_places=2"`
+	WeightGrams      float32    `json:"weight_grams" db:"weight_grams" validate:"gte=0"`
+	ReleasedOn       *time.Time `json:"released_on" db:"released_on" validate:""`
+	ViewCount        int32      `json:"view_count" db:"view_count" validate:""`
+	StockQuantity    int32      `json:"stock_quantity" db:"stock_quantity" validate:""`
+	IsActive         bool       `json:"is_active" db:"is_active" validate:""`
+	IsFeatured       bool       `json:"is_featured" db:"is_featured" validate:""`
+	RatingAverage    float64    `json:"rating_average" db:"rating_average" validate:""`
+	RatingCount      int32      `json:"rating_count" db:"rating_count" validate:""`
+	CreatedAt        time.Time  `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt        time.Time  `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Product.
@@ -250,7 +249,7 @@ func (ProductGenerated) Fields() []schema.Field {
 		schema.Int32Field("stock_quantity", schema.Required(), schema.Default(0)),
 		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
 		schema.BoolField("is_featured", schema.Required(), schema.Default(false)),
-		schema.Float64Field("rating_average", schema.Required(), schema.Default(0)),
+		schema.Float64Field("rating_average", schema.Required(), schema.Default(0.0)),
 		schema.Int32Field("rating_count", schema.Required(), schema.Default(0)),
 		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd()),
 		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow()),
@@ -280,71 +279,71 @@ func (m *Product) Validate() error {
 // Uses generic orm.Manager[Product] and orm.BaseQuerySet[Product]
 var ProductObjects = orm.MustNewManager[Product]("products")
 
-// ProductFields provides type-safe field access for Product
-type ProductFields struct {
-	Id orm.Field[int64]
-	CategoryId orm.Field[int64]
-	Name orm.Field[string]
-	Slug orm.Field[string]
-	Sku orm.Field[string]
-	ShortDescription orm.Field[string]
-	Description orm.Field[string]
-	ImageUrl orm.Field[string]
-	Price orm.Field[float64]
-	CompareAtPrice orm.Field[float64]
-	CostPrice orm.Field[float64]
-	WeightGrams orm.Field[float32]
-	ReleasedOn orm.Field[time.Time]
-	ViewCount orm.Field[int32]
-	StockQuantity orm.Field[int32]
-	IsActive orm.Field[bool]
-	IsFeatured orm.Field[bool]
-	RatingAverage orm.Field[float64]
-	RatingCount orm.Field[int32]
-	CreatedAt orm.Field[time.Time]
-	UpdatedAt orm.Field[time.Time]
+// ProductFields provides type-safe, model-bound field references for Product.
+var ProductFields = struct {
+	Id               orm.ModelField[Product, int64]
+	CategoryId       orm.ModelField[Product, int64]
+	Name             orm.ModelField[Product, string]
+	Slug             orm.ModelField[Product, string]
+	Sku              orm.ModelField[Product, string]
+	ShortDescription orm.ModelField[Product, string]
+	Description      orm.ModelField[Product, string]
+	ImageUrl         orm.ModelField[Product, string]
+	Price            orm.ModelField[Product, float64]
+	CompareAtPrice   orm.ModelField[Product, float64]
+	CostPrice        orm.ModelField[Product, float64]
+	WeightGrams      orm.ModelField[Product, float32]
+	ReleasedOn       orm.ModelField[Product, *time.Time]
+	ViewCount        orm.ModelField[Product, int32]
+	StockQuantity    orm.ModelField[Product, int32]
+	IsActive         orm.ModelField[Product, bool]
+	IsFeatured       orm.ModelField[Product, bool]
+	RatingAverage    orm.ModelField[Product, float64]
+	RatingCount      orm.ModelField[Product, int32]
+	CreatedAt        orm.ModelField[Product, time.Time]
+	UpdatedAt        orm.ModelField[Product, time.Time]
+}{
+	Id:               orm.NewModelField[Product, int64]("id", "products"),
+	CategoryId:       orm.NewModelField[Product, int64]("category_id", "products"),
+	Name:             orm.NewModelField[Product, string]("name", "products"),
+	Slug:             orm.NewModelField[Product, string]("slug", "products"),
+	Sku:              orm.NewModelField[Product, string]("sku", "products"),
+	ShortDescription: orm.NewModelField[Product, string]("short_description", "products"),
+	Description:      orm.NewModelField[Product, string]("description", "products"),
+	ImageUrl:         orm.NewModelField[Product, string]("image_url", "products"),
+	Price:            orm.NewModelField[Product, float64]("price", "products"),
+	CompareAtPrice:   orm.NewModelField[Product, float64]("compare_at_price", "products"),
+	CostPrice:        orm.NewModelField[Product, float64]("cost_price", "products"),
+	WeightGrams:      orm.NewModelField[Product, float32]("weight_grams", "products"),
+	ReleasedOn:       orm.NewModelField[Product, *time.Time]("released_on", "products"),
+	ViewCount:        orm.NewModelField[Product, int32]("view_count", "products"),
+	StockQuantity:    orm.NewModelField[Product, int32]("stock_quantity", "products"),
+	IsActive:         orm.NewModelField[Product, bool]("is_active", "products"),
+	IsFeatured:       orm.NewModelField[Product, bool]("is_featured", "products"),
+	RatingAverage:    orm.NewModelField[Product, float64]("rating_average", "products"),
+	RatingCount:      orm.NewModelField[Product, int32]("rating_count", "products"),
+	CreatedAt:        orm.NewModelField[Product, time.Time]("created_at", "products"),
+	UpdatedAt:        orm.NewModelField[Product, time.Time]("updated_at", "products"),
 }
 
-var ProductFieldsInstance = ProductFields{
-	Id: orm.NewField[int64]("id", "products"),
-	CategoryId: orm.NewField[int64]("category_id", "products"),
-	Name: orm.NewField[string]("name", "products"),
-	Slug: orm.NewField[string]("slug", "products"),
-	Sku: orm.NewField[string]("sku", "products"),
-	ShortDescription: orm.NewField[string]("short_description", "products"),
-	Description: orm.NewField[string]("description", "products"),
-	ImageUrl: orm.NewField[string]("image_url", "products"),
-	Price: orm.NewField[float64]("price", "products"),
-	CompareAtPrice: orm.NewField[float64]("compare_at_price", "products"),
-	CostPrice: orm.NewField[float64]("cost_price", "products"),
-	WeightGrams: orm.NewField[float32]("weight_grams", "products"),
-	ReleasedOn: orm.NewField[time.Time]("released_on", "products"),
-	ViewCount: orm.NewField[int32]("view_count", "products"),
-	StockQuantity: orm.NewField[int32]("stock_quantity", "products"),
-	IsActive: orm.NewField[bool]("is_active", "products"),
-	IsFeatured: orm.NewField[bool]("is_featured", "products"),
-	RatingAverage: orm.NewField[float64]("rating_average", "products"),
-	RatingCount: orm.NewField[int32]("rating_count", "products"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "products"),
-	UpdatedAt: orm.NewField[time.Time]("updated_at", "products"),
-}
-
+// Deprecated: use ProductFields. Removed in the next release.
+var ProductFieldsInstance = ProductFields
 
 // ProductVariantGenerated struct definition
 type ProductVariantGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	ProductId int64 `json:"product_id" db:"product_id" validate:""`
-	Sku string `json:"sku" db:"sku" validate:"required,unique,max=64"`
-	Name string `json:"name" db:"name" validate:"required,max=150"`
-	Option1Name string `json:"option1_name" db:"option1_name" validate:"max=64"`
-	Option1Value string `json:"option1_value" db:"option1_value" validate:"max=64"`
-	Option2Name string `json:"option2_name" db:"option2_name" validate:"max=64"`
-	Option2Value string `json:"option2_value" db:"option2_value" validate:"max=64"`
+	Id            int64   `json:"id" db:"id" validate:""`
+	ProductId     int64   `json:"product_id" db:"product_id" validate:""`
+	Sku           string  `json:"sku" db:"sku" validate:"required,unique,max=64"`
+	Name          string  `json:"name" db:"name" validate:"required,max=150"`
+	Option1Name   string  `json:"option1_name" db:"option1_name" validate:"max=64"`
+	Option1Value  string  `json:"option1_value" db:"option1_value" validate:"max=64"`
+	Option2Name   string  `json:"option2_name" db:"option2_name" validate:"max=64"`
+	Option2Value  string  `json:"option2_value" db:"option2_value" validate:"max=64"`
 	PriceOverride float64 `json:"price_override" db:"price_override" validate:""`
-	StockQuantity int32 `json:"stock_quantity" db:"stock_quantity" validate:""`
-	IsDefault bool `json:"is_default" db:"is_default" validate:""`
-	IsActive bool `json:"is_active" db:"is_active" validate:""`
+	StockQuantity int32   `json:"stock_quantity" db:"stock_quantity" validate:""`
+	IsDefault     bool    `json:"is_default" db:"is_default" validate:""`
+	IsActive      bool    `json:"is_active" db:"is_active" validate:""`
 }
 
 // Fields returns the canonical schema fields for ProductVariant.
@@ -387,52 +386,52 @@ func (m *ProductVariant) Validate() error {
 // Uses generic orm.Manager[ProductVariant] and orm.BaseQuerySet[ProductVariant]
 var ProductVariantObjects = orm.MustNewManager[ProductVariant]("product_variants")
 
-// ProductVariantFields provides type-safe field access for ProductVariant
-type ProductVariantFields struct {
-	Id orm.Field[int64]
-	ProductId orm.Field[int64]
-	Sku orm.Field[string]
-	Name orm.Field[string]
-	Option1Name orm.Field[string]
-	Option1Value orm.Field[string]
-	Option2Name orm.Field[string]
-	Option2Value orm.Field[string]
-	PriceOverride orm.Field[float64]
-	StockQuantity orm.Field[int32]
-	IsDefault orm.Field[bool]
-	IsActive orm.Field[bool]
+// ProductVariantFields provides type-safe, model-bound field references for ProductVariant.
+var ProductVariantFields = struct {
+	Id            orm.ModelField[ProductVariant, int64]
+	ProductId     orm.ModelField[ProductVariant, int64]
+	Sku           orm.ModelField[ProductVariant, string]
+	Name          orm.ModelField[ProductVariant, string]
+	Option1Name   orm.ModelField[ProductVariant, string]
+	Option1Value  orm.ModelField[ProductVariant, string]
+	Option2Name   orm.ModelField[ProductVariant, string]
+	Option2Value  orm.ModelField[ProductVariant, string]
+	PriceOverride orm.ModelField[ProductVariant, float64]
+	StockQuantity orm.ModelField[ProductVariant, int32]
+	IsDefault     orm.ModelField[ProductVariant, bool]
+	IsActive      orm.ModelField[ProductVariant, bool]
+}{
+	Id:            orm.NewModelField[ProductVariant, int64]("id", "product_variants"),
+	ProductId:     orm.NewModelField[ProductVariant, int64]("product_id", "product_variants"),
+	Sku:           orm.NewModelField[ProductVariant, string]("sku", "product_variants"),
+	Name:          orm.NewModelField[ProductVariant, string]("name", "product_variants"),
+	Option1Name:   orm.NewModelField[ProductVariant, string]("option1_name", "product_variants"),
+	Option1Value:  orm.NewModelField[ProductVariant, string]("option1_value", "product_variants"),
+	Option2Name:   orm.NewModelField[ProductVariant, string]("option2_name", "product_variants"),
+	Option2Value:  orm.NewModelField[ProductVariant, string]("option2_value", "product_variants"),
+	PriceOverride: orm.NewModelField[ProductVariant, float64]("price_override", "product_variants"),
+	StockQuantity: orm.NewModelField[ProductVariant, int32]("stock_quantity", "product_variants"),
+	IsDefault:     orm.NewModelField[ProductVariant, bool]("is_default", "product_variants"),
+	IsActive:      orm.NewModelField[ProductVariant, bool]("is_active", "product_variants"),
 }
 
-var ProductVariantFieldsInstance = ProductVariantFields{
-	Id: orm.NewField[int64]("id", "product_variants"),
-	ProductId: orm.NewField[int64]("product_id", "product_variants"),
-	Sku: orm.NewField[string]("sku", "product_variants"),
-	Name: orm.NewField[string]("name", "product_variants"),
-	Option1Name: orm.NewField[string]("option1_name", "product_variants"),
-	Option1Value: orm.NewField[string]("option1_value", "product_variants"),
-	Option2Name: orm.NewField[string]("option2_name", "product_variants"),
-	Option2Value: orm.NewField[string]("option2_value", "product_variants"),
-	PriceOverride: orm.NewField[float64]("price_override", "product_variants"),
-	StockQuantity: orm.NewField[int32]("stock_quantity", "product_variants"),
-	IsDefault: orm.NewField[bool]("is_default", "product_variants"),
-	IsActive: orm.NewField[bool]("is_active", "product_variants"),
-}
-
+// Deprecated: use ProductVariantFields. Removed in the next release.
+var ProductVariantFieldsInstance = ProductVariantFields
 
 // ProductReviewGenerated struct definition
 type ProductReviewGenerated struct {
 	schema.BaseSchema
-	Id int64 `json:"id" db:"id" validate:""`
-	ProductId int64 `json:"product_id" db:"product_id" validate:""`
-	CustomerId int64 `json:"customer_id" db:"customer_id" validate:""`
-	OrderId int64 `json:"order_id" db:"order_id" validate:""`
-	Rating int32 `json:"rating" db:"rating" validate:"lte=5,gte=1"`
-	Title string `json:"title" db:"title" validate:"required,max=160"`
-	Body string `json:"body" db:"body" validate:"required"`
-	IsVerifiedPurchase bool `json:"is_verified_purchase" db:"is_verified_purchase" validate:""`
-	Status string `json:"status" db:"status" validate:"required,max=24"`
-	HelpfulCount int32 `json:"helpful_count" db:"helpful_count" validate:""`
-	CreatedAt time.Time `json:"created_at" db:"created_at" validate:""`
+	Id                 int64     `json:"id" db:"id" validate:""`
+	ProductId          int64     `json:"product_id" db:"product_id" validate:""`
+	CustomerId         int64     `json:"customer_id" db:"customer_id" validate:""`
+	OrderId            int64     `json:"order_id" db:"order_id" validate:""`
+	Rating             int32     `json:"rating" db:"rating" validate:"lte=5,gte=1"`
+	Title              string    `json:"title" db:"title" validate:"required,max=160"`
+	Body               string    `json:"body" db:"body" validate:"required"`
+	IsVerifiedPurchase bool      `json:"is_verified_purchase" db:"is_verified_purchase" validate:""`
+	Status             string    `json:"status" db:"status" validate:"required,max=24"`
+	HelpfulCount       int32     `json:"helpful_count" db:"helpful_count" validate:""`
+	CreatedAt          time.Time `json:"created_at" db:"created_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for ProductReview.
@@ -474,33 +473,32 @@ func (m *ProductReview) Validate() error {
 // Uses generic orm.Manager[ProductReview] and orm.BaseQuerySet[ProductReview]
 var ProductReviewObjects = orm.MustNewManager[ProductReview]("product_reviews")
 
-// ProductReviewFields provides type-safe field access for ProductReview
-type ProductReviewFields struct {
-	Id orm.Field[int64]
-	ProductId orm.Field[int64]
-	CustomerId orm.Field[int64]
-	OrderId orm.Field[int64]
-	Rating orm.Field[int32]
-	Title orm.Field[string]
-	Body orm.Field[string]
-	IsVerifiedPurchase orm.Field[bool]
-	Status orm.Field[string]
-	HelpfulCount orm.Field[int32]
-	CreatedAt orm.Field[time.Time]
+// ProductReviewFields provides type-safe, model-bound field references for ProductReview.
+var ProductReviewFields = struct {
+	Id                 orm.ModelField[ProductReview, int64]
+	ProductId          orm.ModelField[ProductReview, int64]
+	CustomerId         orm.ModelField[ProductReview, int64]
+	OrderId            orm.ModelField[ProductReview, int64]
+	Rating             orm.ModelField[ProductReview, int32]
+	Title              orm.ModelField[ProductReview, string]
+	Body               orm.ModelField[ProductReview, string]
+	IsVerifiedPurchase orm.ModelField[ProductReview, bool]
+	Status             orm.ModelField[ProductReview, string]
+	HelpfulCount       orm.ModelField[ProductReview, int32]
+	CreatedAt          orm.ModelField[ProductReview, time.Time]
+}{
+	Id:                 orm.NewModelField[ProductReview, int64]("id", "product_reviews"),
+	ProductId:          orm.NewModelField[ProductReview, int64]("product_id", "product_reviews"),
+	CustomerId:         orm.NewModelField[ProductReview, int64]("customer_id", "product_reviews"),
+	OrderId:            orm.NewModelField[ProductReview, int64]("order_id", "product_reviews"),
+	Rating:             orm.NewModelField[ProductReview, int32]("rating", "product_reviews"),
+	Title:              orm.NewModelField[ProductReview, string]("title", "product_reviews"),
+	Body:               orm.NewModelField[ProductReview, string]("body", "product_reviews"),
+	IsVerifiedPurchase: orm.NewModelField[ProductReview, bool]("is_verified_purchase", "product_reviews"),
+	Status:             orm.NewModelField[ProductReview, string]("status", "product_reviews"),
+	HelpfulCount:       orm.NewModelField[ProductReview, int32]("helpful_count", "product_reviews"),
+	CreatedAt:          orm.NewModelField[ProductReview, time.Time]("created_at", "product_reviews"),
 }
 
-var ProductReviewFieldsInstance = ProductReviewFields{
-	Id: orm.NewField[int64]("id", "product_reviews"),
-	ProductId: orm.NewField[int64]("product_id", "product_reviews"),
-	CustomerId: orm.NewField[int64]("customer_id", "product_reviews"),
-	OrderId: orm.NewField[int64]("order_id", "product_reviews"),
-	Rating: orm.NewField[int32]("rating", "product_reviews"),
-	Title: orm.NewField[string]("title", "product_reviews"),
-	Body: orm.NewField[string]("body", "product_reviews"),
-	IsVerifiedPurchase: orm.NewField[bool]("is_verified_purchase", "product_reviews"),
-	Status: orm.NewField[string]("status", "product_reviews"),
-	HelpfulCount: orm.NewField[int32]("helpful_count", "product_reviews"),
-	CreatedAt: orm.NewField[time.Time]("created_at", "product_reviews"),
-}
-
-
+// Deprecated: use ProductReviewFields. Removed in the next release.
+var ProductReviewFieldsInstance = ProductReviewFields

@@ -9,21 +9,23 @@ import (
 // RegisterAdmin registers InventoryLog as an immutable audit trail in admin.
 func RegisterAdmin(site *admin.Site) error {
 	if _, err := admin.RegisterWithSite(site, &admin.Config[InventoryLog]{
-		ListDisplay: []admin.Field{
-			InventoryLogFieldsInstance.Id,
-			InventoryLogFieldsInstance.ProductId,
-			InventoryLogFieldsInstance.VariantId,
-			InventoryLogFieldsInstance.ChangeType,
-			InventoryLogFieldsInstance.Delta,
-			InventoryLogFieldsInstance.QuantityBefore,
-			InventoryLogFieldsInstance.QuantityAfter,
-			InventoryLogFieldsInstance.ReferenceType,
-			InventoryLogFieldsInstance.CreatedAt,
+		Group: "Inventory",
+		ListDisplay: []admin.Field[InventoryLog]{
+			InventoryLogFields.Id,
+			InventoryLogFields.ProductId,
+			InventoryLogFields.VariantId,
+			InventoryLogFields.ChangeType,
+			InventoryLogFields.Delta,
+			InventoryLogFields.QuantityBefore,
+			InventoryLogFields.QuantityAfter,
+			InventoryLogFields.ReferenceType,
+			InventoryLogFields.Note,
+			InventoryLogFields.CreatedAt,
 		},
-		ListFilter:     []admin.Field{InventoryLogFieldsInstance.ChangeType, InventoryLogFieldsInstance.ReferenceType},
-		SearchFields:   []admin.Field{InventoryLogFieldsInstance.Note},
-		ReadOnlyFields: []string{"quantity_after", "created_at"},
-		Ordering:       []admin.Field{InventoryLogFieldsInstance.CreatedAt.Desc()},
+		ListFilter:     []admin.Field[InventoryLog]{InventoryLogFields.ChangeType, InventoryLogFields.ReferenceType},
+		SearchFields:   []admin.Field[InventoryLog]{InventoryLogFields.Note},
+		ReadOnlyFields: []admin.Field[InventoryLog]{InventoryLogFields.QuantityAfter, InventoryLogFields.CreatedAt},
+		Ordering:       []admin.Field[InventoryLog]{admin.Desc(InventoryLogFields.CreatedAt)},
 		HasDeletePermission: func(ctx context.Context, _ *admin.Admin[InventoryLog], user interface{}, obj *InventoryLog) bool {
 			return false
 		},

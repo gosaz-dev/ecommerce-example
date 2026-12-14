@@ -109,20 +109,24 @@ func (Order) Hooks() *schema.ModelHooks {
 			o.UpdatedAt = now
 			switch o.Status {
 			case "paid":
-				if o.PaidAt.IsZero() {
-					o.PaidAt = now
+				if o.PaidAt == nil || o.PaidAt.IsZero() {
+					t := now
+					o.PaidAt = &t
 				}
 			case "shipped":
-				if o.ShippedAt.IsZero() {
-					o.ShippedAt = now
+				if o.ShippedAt == nil || o.ShippedAt.IsZero() {
+					t := now
+					o.ShippedAt = &t
 				}
 			case "delivered":
-				if o.DeliveredAt.IsZero() {
-					o.DeliveredAt = now
+				if o.DeliveredAt == nil || o.DeliveredAt.IsZero() {
+					t := now
+					o.DeliveredAt = &t
 				}
 			case "cancelled":
-				if o.CancelledAt.IsZero() {
-					o.CancelledAt = now
+				if o.CancelledAt == nil || o.CancelledAt.IsZero() {
+					t := now
+					o.CancelledAt = &t
 				}
 			}
 			return nil
@@ -253,8 +257,9 @@ func (Payment) Hooks() *schema.ModelHooks {
 			if p.CreatedAt.IsZero() {
 				p.CreatedAt = now
 			}
-			if p.Status == "succeeded" && p.PaidAt.IsZero() {
-				p.PaidAt = now
+			if p.Status == "succeeded" && (p.PaidAt == nil || p.PaidAt.IsZero()) {
+				t := now
+				p.PaidAt = &t
 			}
 			return nil
 		})
