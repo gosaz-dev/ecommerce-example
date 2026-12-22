@@ -9,133 +9,39 @@ import (
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-// CouponGenerated struct definition
-type CouponGenerated struct {
-	schema.BaseSchema
-	Id                int64     `json:"id" db:"id" validate:""`
-	Code              string    `json:"code" db:"code" validate:"required,unique,max=40"`
-	Name              string    `json:"name" db:"name" validate:"required,max=120"`
-	DiscountType      string    `json:"discount_type" db:"discount_type" validate:"required,max=24"`
-	DiscountValue     float64   `json:"discount_value" db:"discount_value" validate:""`
-	MinOrderAmount    float64   `json:"min_order_amount" db:"min_order_amount" validate:""`
-	MaxDiscountAmount float64   `json:"max_discount_amount" db:"max_discount_amount" validate:""`
-	UsageLimit        int32     `json:"usage_limit" db:"usage_limit" validate:""`
-	UsageCount        int32     `json:"usage_count" db:"usage_count" validate:""`
-	ValidFrom         time.Time `json:"valid_from" db:"valid_from" validate:"required"`
-	ValidUntil        time.Time `json:"valid_until" db:"valid_until" validate:"required"`
-	IsActive          bool      `json:"is_active" db:"is_active" validate:""`
-}
-
-// Fields returns the canonical schema fields for Coupon.
-func (CouponGenerated) Fields() []schema.Field {
-	return []schema.Field{
-		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
-		schema.StringField("code", schema.Required(), schema.MaxLength(40), schema.Unique()),
-		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
-		schema.StringField("discount_type", schema.Required(), schema.MaxLength(24), schema.Default("percentage")),
-		schema.DecimalField("discount_value", schema.Required()),
-		schema.DecimalField("min_order_amount", schema.Required(), schema.Default(0.0)),
-		schema.DecimalField("max_discount_amount", schema.Optional()),
-		schema.Int32Field("usage_limit", schema.Required(), schema.Default(1000)),
-		schema.Int32Field("usage_count", schema.Required(), schema.Default(0)),
-		schema.DateTimeField("valid_from", schema.Required()),
-		schema.DateTimeField("valid_until", schema.Required()),
-		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
-	}
-}
-
-// Relations returns the canonical schema relations for Coupon.
-func (CouponGenerated) Relations() []schema.Relation {
-	return []schema.Relation{}
-}
-
-// Meta returns the table metadata for Coupon.
-func (CouponGenerated) Meta() schema.Meta {
-	return schema.Meta{TableName: "coupons"}
-}
-
-// Validate validates the Coupon model
-func (m *Coupon) Validate() error {
-	validator := validate.NewValidator()
-	return validate.ValidateModel(validator, m)
-}
-
-// CouponObjects provides type-safe operations for Coupon
-// Uses generic orm.Manager[Coupon] and orm.BaseQuerySet[Coupon]
-var CouponObjects = orm.MustNewManager[Coupon]("coupons")
-
-// CouponFields provides type-safe, model-bound field references for Coupon.
-var CouponFields = struct {
-	Id                orm.ModelField[Coupon, int64]
-	Code              orm.ModelField[Coupon, string]
-	Name              orm.ModelField[Coupon, string]
-	DiscountType      orm.ModelField[Coupon, string]
-	DiscountValue     orm.ModelField[Coupon, float64]
-	MinOrderAmount    orm.ModelField[Coupon, float64]
-	MaxDiscountAmount orm.ModelField[Coupon, float64]
-	UsageLimit        orm.ModelField[Coupon, int32]
-	UsageCount        orm.ModelField[Coupon, int32]
-	ValidFrom         orm.ModelField[Coupon, time.Time]
-	ValidUntil        orm.ModelField[Coupon, time.Time]
-	IsActive          orm.ModelField[Coupon, bool]
-}{
-	Id:                orm.NewModelField[Coupon, int64]("id", "coupons"),
-	Code:              orm.NewModelField[Coupon, string]("code", "coupons"),
-	Name:              orm.NewModelField[Coupon, string]("name", "coupons"),
-	DiscountType:      orm.NewModelField[Coupon, string]("discount_type", "coupons"),
-	DiscountValue:     orm.NewModelField[Coupon, float64]("discount_value", "coupons"),
-	MinOrderAmount:    orm.NewModelField[Coupon, float64]("min_order_amount", "coupons"),
-	MaxDiscountAmount: orm.NewModelField[Coupon, float64]("max_discount_amount", "coupons"),
-	UsageLimit:        orm.NewModelField[Coupon, int32]("usage_limit", "coupons"),
-	UsageCount:        orm.NewModelField[Coupon, int32]("usage_count", "coupons"),
-	ValidFrom:         orm.NewModelField[Coupon, time.Time]("valid_from", "coupons"),
-	ValidUntil:        orm.NewModelField[Coupon, time.Time]("valid_until", "coupons"),
-	IsActive:          orm.NewModelField[Coupon, bool]("is_active", "coupons"),
-}
-
-// Deprecated: use CouponFields. Removed in the next release.
-var CouponFieldsInstance = CouponFields
-
 // CartGenerated struct definition
 type CartGenerated struct {
 	schema.BaseSchema
-	Id             int64      `json:"id" db:"id" validate:""`
-	CustomerId     int64      `json:"customer_id" db:"customer_id" validate:""`
-	SessionToken   string     `json:"session_token" db:"session_token" validate:"max=128"`
-	CouponId       int64      `json:"coupon_id" db:"coupon_id" validate:""`
-	Subtotal       float64    `json:"subtotal" db:"subtotal" validate:""`
-	DiscountAmount float64    `json:"discount_amount" db:"discount_amount" validate:""`
-	TaxAmount      float64    `json:"tax_amount" db:"tax_amount" validate:""`
-	ShippingAmount float64    `json:"shipping_amount" db:"shipping_amount" validate:""`
-	Total          float64    `json:"total" db:"total" validate:""`
-	Status         string     `json:"status" db:"status" validate:"required,max=24"`
-	ExpiresAt      *time.Time `json:"expires_at" db:"expires_at" validate:""`
-	CreatedAt      time.Time  `json:"created_at" db:"created_at" validate:""`
-	UpdatedAt      time.Time  `json:"updated_at" db:"updated_at" validate:""`
+	Id           int64      `json:"id" db:"id" validate:""`
+	UserId       int64      `json:"user_id" db:"user_id" validate:""`
+	SessionToken string     `json:"session_token" db:"session_token" validate:"unique,max=64"`
+	CouponId     int64      `json:"coupon_id" db:"coupon_id" validate:""`
+	Currency     string     `json:"currency" db:"currency" validate:"max=3"`
+	Status       string     `json:"status" db:"status" validate:"oneof=active converted abandoned,max=20"`
+	ExpiresAt    *time.Time `json:"expires_at" db:"expires_at" validate:""`
+	CreatedAt    time.Time  `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt    time.Time  `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for Cart.
 func (CartGenerated) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
-		schema.Int64Field("customer_id", schema.Optional()),
-		schema.StringField("session_token", schema.Optional(), schema.MaxLength(128)),
-		schema.Int64Field("coupon_id", schema.Optional()),
-		schema.DecimalField("subtotal", schema.Required(), schema.Default(0.0)),
-		schema.DecimalField("discount_amount", schema.Required(), schema.Default(0.0)),
-		schema.DecimalField("tax_amount", schema.Required(), schema.Default(0.0)),
-		schema.DecimalField("shipping_amount", schema.Required(), schema.Default(0.0)),
-		schema.DecimalField("total", schema.Required(), schema.Default(0.0)),
-		schema.StringField("status", schema.Required(), schema.MaxLength(24), schema.Default("active")),
+		schema.Int64Field("user_id", schema.Optional(), schema.DBIndex()),
+		schema.StringField("session_token", schema.Optional(), schema.MaxLength(64), schema.Unique()),
+		schema.Int64Field("coupon_id", schema.Optional(), schema.DBIndex()),
+		schema.StringField("currency", schema.Optional(), schema.MaxLength(3), schema.Default("USD")),
+		schema.StringField("status", schema.Optional(), schema.MaxLength(20), schema.DBComment("active, converted, or abandoned"), schema.Default("active")),
 		schema.DateTimeField("expires_at", schema.Optional()),
-		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd()),
-		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow()),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
 // Relations returns the canonical schema relations for Cart.
 func (CartGenerated) Relations() []schema.Relation {
 	return []schema.Relation{
+		schema.ForeignKeyField("user_id", "User", schema.OnDelete(schema.CascadeType("SET_NULL")), schema.RelatedName("carts")),
 		schema.ForeignKeyField("coupon_id", "Coupon", schema.OnDelete(schema.CascadeType("SET_NULL")), schema.RelatedName("carts")),
 	}
 }
@@ -157,33 +63,25 @@ var CartObjects = orm.MustNewManager[Cart]("carts")
 
 // CartFields provides type-safe, model-bound field references for Cart.
 var CartFields = struct {
-	Id             orm.ModelField[Cart, int64]
-	CustomerId     orm.ModelField[Cart, int64]
-	SessionToken   orm.ModelField[Cart, string]
-	CouponId       orm.ModelField[Cart, int64]
-	Subtotal       orm.ModelField[Cart, float64]
-	DiscountAmount orm.ModelField[Cart, float64]
-	TaxAmount      orm.ModelField[Cart, float64]
-	ShippingAmount orm.ModelField[Cart, float64]
-	Total          orm.ModelField[Cart, float64]
-	Status         orm.ModelField[Cart, string]
-	ExpiresAt      orm.ModelField[Cart, *time.Time]
-	CreatedAt      orm.ModelField[Cart, time.Time]
-	UpdatedAt      orm.ModelField[Cart, time.Time]
+	Id           orm.ModelField[Cart, int64]
+	UserId       orm.ModelField[Cart, int64]
+	SessionToken orm.ModelField[Cart, string]
+	CouponId     orm.ModelField[Cart, int64]
+	Currency     orm.ModelField[Cart, string]
+	Status       orm.ModelField[Cart, string]
+	ExpiresAt    orm.ModelField[Cart, *time.Time]
+	CreatedAt    orm.ModelField[Cart, time.Time]
+	UpdatedAt    orm.ModelField[Cart, time.Time]
 }{
-	Id:             orm.NewModelField[Cart, int64]("id", "carts"),
-	CustomerId:     orm.NewModelField[Cart, int64]("customer_id", "carts"),
-	SessionToken:   orm.NewModelField[Cart, string]("session_token", "carts"),
-	CouponId:       orm.NewModelField[Cart, int64]("coupon_id", "carts"),
-	Subtotal:       orm.NewModelField[Cart, float64]("subtotal", "carts"),
-	DiscountAmount: orm.NewModelField[Cart, float64]("discount_amount", "carts"),
-	TaxAmount:      orm.NewModelField[Cart, float64]("tax_amount", "carts"),
-	ShippingAmount: orm.NewModelField[Cart, float64]("shipping_amount", "carts"),
-	Total:          orm.NewModelField[Cart, float64]("total", "carts"),
-	Status:         orm.NewModelField[Cart, string]("status", "carts"),
-	ExpiresAt:      orm.NewModelField[Cart, *time.Time]("expires_at", "carts"),
-	CreatedAt:      orm.NewModelField[Cart, time.Time]("created_at", "carts"),
-	UpdatedAt:      orm.NewModelField[Cart, time.Time]("updated_at", "carts"),
+	Id:           orm.NewModelField[Cart, int64]("id", "carts"),
+	UserId:       orm.NewModelField[Cart, int64]("user_id", "carts"),
+	SessionToken: orm.NewModelField[Cart, string]("session_token", "carts"),
+	CouponId:     orm.NewModelField[Cart, int64]("coupon_id", "carts"),
+	Currency:     orm.NewModelField[Cart, string]("currency", "carts"),
+	Status:       orm.NewModelField[Cart, string]("status", "carts"),
+	ExpiresAt:    orm.NewModelField[Cart, *time.Time]("expires_at", "carts"),
+	CreatedAt:    orm.NewModelField[Cart, time.Time]("created_at", "carts"),
+	UpdatedAt:    orm.NewModelField[Cart, time.Time]("updated_at", "carts"),
 }
 
 // Deprecated: use CartFields. Removed in the next release.
@@ -192,25 +90,25 @@ var CartFieldsInstance = CartFields
 // CartItemGenerated struct definition
 type CartItemGenerated struct {
 	schema.BaseSchema
-	Id        int64   `json:"id" db:"id" validate:""`
-	CartId    int64   `json:"cart_id" db:"cart_id" validate:""`
-	ProductId int64   `json:"product_id" db:"product_id" validate:""`
-	VariantId int64   `json:"variant_id" db:"variant_id" validate:""`
-	Quantity  int32   `json:"quantity" db:"quantity" validate:""`
-	UnitPrice float64 `json:"unit_price" db:"unit_price" validate:""`
-	LineTotal float64 `json:"line_total" db:"line_total" validate:""`
+	Id                     int64     `json:"id" db:"id" validate:""`
+	CartId                 int64     `json:"cart_id" db:"cart_id" validate:""`
+	VariantId              int64     `json:"variant_id" db:"variant_id" validate:""`
+	Quantity               int32     `json:"quantity" db:"quantity" validate:""`
+	UnitPriceSnapshotCents int64     `json:"unit_price_snapshot_cents" db:"unit_price_snapshot_cents" validate:""`
+	CreatedAt              time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt              time.Time `json:"updated_at" db:"updated_at" validate:""`
 }
 
 // Fields returns the canonical schema fields for CartItem.
 func (CartItemGenerated) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
-		schema.Int64Field("cart_id", schema.Required()),
-		schema.Int64Field("product_id", schema.Required()),
-		schema.Int64Field("variant_id", schema.Optional()),
-		schema.Int32Field("quantity", schema.Required(), schema.Default(1)),
-		schema.DecimalField("unit_price", schema.Required()),
-		schema.DecimalField("line_total", schema.Required()),
+		schema.Int64Field("cart_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("variant_id", schema.Required(), schema.DBIndex()),
+		schema.Int32Field("quantity", schema.Required()),
+		schema.Int64Field("unit_price_snapshot_cents", schema.Required()),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
@@ -218,6 +116,7 @@ func (CartItemGenerated) Fields() []schema.Field {
 func (CartItemGenerated) Relations() []schema.Relation {
 	return []schema.Relation{
 		schema.ForeignKeyField("cart_id", "Cart", schema.OnDelete(schema.CascadeType("CASCADE")), schema.RelatedName("items")),
+		schema.ForeignKeyField("variant_id", "ProductVariant", schema.OnDelete(schema.CascadeType("CASCADE")), schema.RelatedName("cart_items")),
 	}
 }
 
@@ -238,21 +137,21 @@ var CartItemObjects = orm.MustNewManager[CartItem]("cart_items")
 
 // CartItemFields provides type-safe, model-bound field references for CartItem.
 var CartItemFields = struct {
-	Id        orm.ModelField[CartItem, int64]
-	CartId    orm.ModelField[CartItem, int64]
-	ProductId orm.ModelField[CartItem, int64]
-	VariantId orm.ModelField[CartItem, int64]
-	Quantity  orm.ModelField[CartItem, int32]
-	UnitPrice orm.ModelField[CartItem, float64]
-	LineTotal orm.ModelField[CartItem, float64]
+	Id                     orm.ModelField[CartItem, int64]
+	CartId                 orm.ModelField[CartItem, int64]
+	VariantId              orm.ModelField[CartItem, int64]
+	Quantity               orm.ModelField[CartItem, int32]
+	UnitPriceSnapshotCents orm.ModelField[CartItem, int64]
+	CreatedAt              orm.ModelField[CartItem, time.Time]
+	UpdatedAt              orm.ModelField[CartItem, time.Time]
 }{
-	Id:        orm.NewModelField[CartItem, int64]("id", "cart_items"),
-	CartId:    orm.NewModelField[CartItem, int64]("cart_id", "cart_items"),
-	ProductId: orm.NewModelField[CartItem, int64]("product_id", "cart_items"),
-	VariantId: orm.NewModelField[CartItem, int64]("variant_id", "cart_items"),
-	Quantity:  orm.NewModelField[CartItem, int32]("quantity", "cart_items"),
-	UnitPrice: orm.NewModelField[CartItem, float64]("unit_price", "cart_items"),
-	LineTotal: orm.NewModelField[CartItem, float64]("line_total", "cart_items"),
+	Id:                     orm.NewModelField[CartItem, int64]("id", "cart_items"),
+	CartId:                 orm.NewModelField[CartItem, int64]("cart_id", "cart_items"),
+	VariantId:              orm.NewModelField[CartItem, int64]("variant_id", "cart_items"),
+	Quantity:               orm.NewModelField[CartItem, int32]("quantity", "cart_items"),
+	UnitPriceSnapshotCents: orm.NewModelField[CartItem, int64]("unit_price_snapshot_cents", "cart_items"),
+	CreatedAt:              orm.NewModelField[CartItem, time.Time]("created_at", "cart_items"),
+	UpdatedAt:              orm.NewModelField[CartItem, time.Time]("updated_at", "cart_items"),
 }
 
 // Deprecated: use CartItemFields. Removed in the next release.

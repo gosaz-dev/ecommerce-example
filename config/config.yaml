@@ -1,57 +1,278 @@
+# Gosaz configuration reference (generated from config/settings_reference.go).
+# Every key can be overridden via its GOSAZ_* environment variable.
+# Local development overrides and generated secrets live in the uncommitted .env file.
+
+# Application settings
 app:
-  name: "gosaz-shop"
+  # Application name shown in startup logs and /info.
+  # Env: GOSAZ_APP_NAME
+  name: gosaz-shop
+  # Runtime environment. One of: development | staging | production.
+  # In production, server startup enforces non-placeholder secrets, Secure cookies, and app.debug=false.
+  # Env: GOSAZ_APP_ENV
   env: development
+  # Application version string reported in startup logs and /info.
+  # Env: GOSAZ_APP_VERSION
+  version: 0.1.0
+  # Enable development debug features (such as /debug profiling and admin.ui_dev_url).
+  # Production: must be false (rejected at startup when app.env=production).
+  # Development: local .env sets GOSAZ_APP_DEBUG=true.
+  # Env: GOSAZ_APP_DEBUG
   debug: false
-  version: "0.1.0"
-
-database:
-  driver: postgres
-  host: localhost
-  port: 5432
-  user: postgres
-  password: postgres
-  name: ecommerce_db
-  sslmode: disable
-
+# HTTP server settings
 server:
-  host: 127.0.0.1
-  port: 8000
+  # Bind address for the HTTP server (use 0.0.0.0 inside containers).
+  # Env: GOSAZ_SERVER_HOST
+  host: localhost
+  # TCP port the HTTP server listens on.
+  # Env: GOSAZ_SERVER_PORT
+  port: "8000"
+  # Maximum duration in seconds for reading the entire request, including the body.
+  # Env: GOSAZ_SERVER_READ_TIMEOUT
   read_timeout: 30
+  # Maximum duration in seconds before timing out writes of the response.
+  # Env: GOSAZ_SERVER_WRITE_TIMEOUT
   write_timeout: 30
-  graceful_timeout: 10
-  metrics_enabled: true
-  info_endpoint: true
-  max_request_size: 1048576  # 1 MiB request body limit
-
-admin:
-  enabled: true
-  path: /admin
-
-identity:
-  enabled: true
-
-logging:
-  level: info
-  format: json
-  outputs:
-    - type: console
-      enabled: true
-
+  # Graceful shutdown drain timeout in seconds.
+  # Env: GOSAZ_SERVER_GRACEFUL_TIMEOUT
+  graceful_timeout: 30
+  # Maximum request body size in bytes (default: 10485760 = 10 MiB; 0 disables limit).
+  # Env: GOSAZ_SERVER_MAX_REQUEST_SIZE
+  max_request_size: 10485760
+  # Filesystem directory served as static assets (empty disables static file serving).
+  # Env: GOSAZ_SERVER_STATIC_FILES_PATH
+  static_files_path: ./static
+  # URL path prefix for static files (must start with '/' and cannot be '/').
+  # Env: GOSAZ_SERVER_STATIC_FILES_URL
+  static_files_url: /static
+  # Filesystem directory for uploaded media files (populated on ServerSettings).
+  # Env: GOSAZ_SERVER_UPLOADS_PATH
+  uploads_path: ""
+  # URL path prefix for uploaded media files (populated on ServerSettings).
+  # Env: GOSAZ_SERVER_UPLOADS_URL
+  uploads_url: /media
+  # Base path for health endpoints (/health, /health/ready, /health/live); empty disables.
+  # Env: GOSAZ_SERVER_HEALTH_CHECK_PATH
+  health_check_path: /health
+  # Mount the metrics handler endpoint.
+  # Env: GOSAZ_SERVER_METRICS_ENABLED
+  metrics_enabled: false
+  # Route path for the metrics endpoint when server.metrics_enabled is true.
+  # Env: GOSAZ_SERVER_METRICS_PATH
+  metrics_path: /metrics
+  # Mount pprof handlers under /debug (only active when app.debug is also true).
+  # Env: GOSAZ_SERVER_ENABLE_PROFILING
+  enable_profiling: false
+  # Expose /info (app name, version, env, debug, uptime). Keep false in production unless needed.
+  # Env: GOSAZ_SERVER_INFO_ENDPOINT
+  info_endpoint: false
+  # Proxy IPs or CIDRs trusted for X-Forwarded-For / X-Real-IP (YAML list or comma-separated env var).
+  # Empty trusts no proxy.
+  # Env: GOSAZ_SERVER_TRUSTED_PROXIES
+  trusted_proxies: []
+  # Deprecated and ignored: framework stores (sessions, throttling, lockouts, admin) always use the database.
+  # stores: database
+  # Env: GOSAZ_SERVER_STORES
+# Database connection and pool settings
+database:
+  # Database driver. One of: postgres | postgresql | sqlite | sqlite3.
+  # Env: GOSAZ_DATABASE_DRIVER
+  driver: postgres
+  # PostgreSQL server hostname (ignored for sqlite).
+  # Env: GOSAZ_DATABASE_HOST
+  host: localhost
+  # PostgreSQL server TCP port (ignored for sqlite).
+  # Env: GOSAZ_DATABASE_PORT
+  port: 5432
+  # PostgreSQL username (ignored for sqlite).
+  # Env: GOSAZ_DATABASE_USER
+  user: postgres
+  # PostgreSQL password (ignored for sqlite). Never commit real passwords to config.yaml.
+  # Env: GOSAZ_DATABASE_PASSWORD
+  # password: set GOSAZ_DATABASE_PASSWORD in .env
+  # Database name for PostgreSQL, or file path (e.g. ./gosaz.db) for SQLite.
+  # Env: GOSAZ_DATABASE_NAME
+  name: ecommerce
+  # PostgreSQL TLS mode. One of: disable | allow | prefer | require | verify-ca | verify-full.
+  # Production: use require, verify-ca, or verify-full.
+  # Env: GOSAZ_DATABASE_SSLMODE
+  sslmode: disable
+  # Maximum number of open connections in the database pool.
+  # Env: GOSAZ_DATABASE_MAX_OPEN_CONNS
+  max_open_conns: 25
+  # Maximum number of idle connections retained in the database pool.
+  # Env: GOSAZ_DATABASE_MAX_IDLE_CONNS
+  max_idle_conns: 10
+  # Maximum lifetime of a pooled database connection (Go duration, e.g. 5m, 1h).
+  # Env: GOSAZ_DATABASE_CONN_MAX_LIFETIME
+  conn_max_lifetime: 5m
+  # Maximum time a pooled database connection may sit idle before closing (Go duration, e.g. 2m).
+  # Env: GOSAZ_DATABASE_CONN_MAX_IDLE_TIME
+  conn_max_idle_time: 2m
+# Security, CSRF, and JWT key rotation settings
 security:
-  csrf_exempt_paths:
-    - /admin/api
-    - /api
-  csrf_trusted_origins:
-    - "https://store.example.com"
-
+  # Primary signing key (>= 32 bytes, non-placeholder required in production).
+  # Generated into uncommitted .env by saz new for local development.
+  # Env: GOSAZ_SECURITY_SECRET_KEY
+  # secret_key: set GOSAZ_SECURITY_SECRET_KEY in .env
+  # Optional public key identifier (JWT 'kid' header) emitted during key rotation.
+  # Env: GOSAZ_SECURITY_SECRET_KEY_ID
+  secret_key_id: ""
+  # Session signing key (>= 32 bytes, distinct from secret_key in production).
+  # Generated into uncommitted .env by saz new for local development.
+  # Env: GOSAZ_SECURITY_SESSION_SECRET
+  # session_secret: set GOSAZ_SECURITY_SESSION_SECRET in .env
+  # Verify-only previous JWT signing keys accepted during rotation until verify_until (RFC 3339).
+  # Never commit real key material; inject via secret manager or environment.
+  # previous_secret_keys:
+  #   - id: key-2026-01
+  #     key: <previous-secret-from-secrets-manager>
+  #     verify_until: 2026-02-01T00:00:00Z
+  # Env: GOSAZ_SECURITY_PREVIOUS_SECRET_KEYS
+  # Upper bound on issued JWT lifetimes and key-rotation overlap (Go duration, e.g. 24h).
+  # Env: GOSAZ_SECURITY_TOKEN_MAX_LIFETIME
+  token_max_lifetime: 24h
+  # URL path prefixes exempted from CSRF checks (e.g. webhook receivers).
+  # Env: GOSAZ_SECURITY_CSRF_EXEMPT_PATHS
+  csrf_exempt_paths: []
+  # Exact browser origins allowed to send cross-origin state-changing requests (YAML list or comma-separated env var).
+  # Env: GOSAZ_SECURITY_CSRF_TRUSTED_ORIGINS
+  csrf_trusted_origins: []
+# Admin panel settings (bootstrap env credentials: GOSAZ_ADMIN_USERNAME, GOSAZ_ADMIN_PASSWORD)
+admin:
+  # Enable mounting the built-in admin panel.
+  # Env: GOSAZ_ADMIN_ENABLED
+  enabled: true
+  # URL prefix where the admin panel is mounted (normalized with leading '/' and no trailing '/').
+  # Env: GOSAZ_ADMIN_PATH
+  path: /admin
+  # Browser page title for the admin UI.
+  # Env: GOSAZ_ADMIN_TITLE
+  title: Gosaz Shop Admin
+  # Header banner title shown in the admin UI.
+  # Env: GOSAZ_ADMIN_HEADER_TITLE
+  header_title: Gosaz Shop
+  # Site display name used across the admin UI.
+  # Env: GOSAZ_ADMIN_SITE_NAME
+  site_name: Gosaz Shop
+  # Development-only reverse proxy target for a local admin UI Vite dev server (e.g. http://127.0.0.1:5173).
+  # Requires app.debug=true; fails startup in production.
+  # Env: GOSAZ_ADMIN_UI_DEV_URL
+  ui_dev_url: ""
+# Authentication model settings
+auth:
+  # Custom user model identifier (e.g. auth.User) when extending identity.User via identity.UseUserModel[T]().
+  # Empty uses the built-in identity.User model.
+  # Env: GOSAZ_AUTH_USER_MODEL
+  user_model: auth.User
+# Built-in identity migration settings
+identity:
+  # Include built-in identity migrations when running saz migrate up / saz migrate to.
+  # Env: GOSAZ_IDENTITY_ENABLED
+  enabled: true
+# Application discovery settings (CLI)
+apps:
+  # Root directory containing Gosaz apps scanned by CLI commands such as saz makemigrations.
+  # Env: GOSAZ_APPS_DIR
+  dir: ./app
+# Migration runner settings (CLI)
+migrate:
+  # Go package path invoked when delegating app-owned migrations from the saz CLI.
+  # Env: GOSAZ_MIGRATE_APP_CMD
+  app_cmd: ./cmd/server
+# Logging settings
+logging:
+  # Minimum log level written. One of: trace | debug | info | warn | error | fatal.
+  # Production: info. Development: local .env sets GOSAZ_LOGGING_LEVEL=debug.
+  # Env: GOSAZ_LOGGING_LEVEL
+  level: info
+  # Log output encoding. One of: json | console | text.
+  # Defaults to console when app.debug is true and json in production unless explicitly set.
+  # Env: GOSAZ_LOGGING_FORMAT
+  format: json
+  # HTTP request access logging options (Gosaz v0.7.0+).
+  access:
+    # When true, log 2xx and 3xx HTTP access entries at debug instead of info (4xx stays warn, 5xx stays error).
+    # Env: GOSAZ_LOGGING_ACCESS_QUIET
+    quiet: false
+    # URL path prefixes omitted from non-error (< 400) HTTP access logs; 4xx/5xx are always logged.
+    # Env: GOSAZ_LOGGING_ACCESS_SKIP_PATHS
+    skip_paths:
+      - /static/
+      - /admin/assets/
+      - /api/v1/storefront/images/
+    # Opt-in extra fields for compact console access logs: bytes, ip, user_agent.
+    # Env: GOSAZ_LOGGING_ACCESS_FIELDS
+    fields:
+      - bytes
+      - ip
+  # Optional list of log outputs; omitted means console output. Supported types: console | file.
+  # File outputs automatically rotate at 100 MB, 30 days, 10 backups, gzip-compressed.
+  # outputs:
+  #   - type: console
+  #     enabled: true
+  #   - type: file
+  #     enabled: true
+  #     level: warn
+  #     format: json
+  #     path: logs/app.log
+  # Env: GOSAZ_LOGGING_OUTPUTS
+# Error handling, request ID, sanitization, idempotency, and HTTP error headers
 errors:
   problem_details:
-    type_base_url: "https://shop.example.com/problems"
+    # Base URI used to build RFC 7807 Problem Details 'type' fields.
+    # Env: GOSAZ_ERRORS_PROBLEM_DETAILS_TYPE_BASE_URL
+    type_base_url: "https://api.example.com/problems"
+    # Include stack traces in Problem Details responses. Keep false in production.
+    # Env: GOSAZ_ERRORS_PROBLEM_DETAILS_INCLUDE_STACK_TRACE
+    include_stack_trace: false
+    # Include internal error details in Problem Details responses. Keep false in production.
+    # Env: GOSAZ_ERRORS_PROBLEM_DETAILS_INCLUDE_INTERNAL_DETAILS
+    include_internal_details: false
   request_id:
-    header_name: "X-Request-ID"
+    # HTTP header name used to read and propagate request IDs.
+    # Env: GOSAZ_ERRORS_REQUEST_ID_HEADER_NAME
+    header_name: X-Request-ID
+    # Generate a new request ID when the incoming request omits the header.
+    # Env: GOSAZ_ERRORS_REQUEST_ID_GENERATE_IF_MISSING
     generate_if_missing: true
+    # Echo the request ID header on outgoing HTTP responses.
+    # Env: GOSAZ_ERRORS_REQUEST_ID_INCLUDE_IN_RESPONSE
     include_in_response: true
   sanitization:
+    # Strip raw database error messages from API responses.
+    # Env: GOSAZ_ERRORS_SANITIZATION_HIDE_DATABASE_ERRORS
     hide_database_errors: true
+    # Strip stack traces from sanitized error responses.
+    # Env: GOSAZ_ERRORS_SANITIZATION_HIDE_STACK_TRACES
     hide_stack_traces: true
+    # Redact common PII patterns from sanitized error messages.
+    # Env: GOSAZ_ERRORS_SANITIZATION_REDACT_PII
     redact_pii: true
+  idempotency:
+    # Enable idempotency-key middleware for state-changing API requests.
+    # Env: GOSAZ_ERRORS_IDEMPOTENCY_ENABLED
+    enabled: true
+    # HTTP header carrying the client-supplied idempotency key.
+    # Env: GOSAZ_ERRORS_IDEMPOTENCY_HEADER_NAME
+    header_name: Idempotency-Key
+    # How long idempotency records are kept, in seconds (default: 3600 = 1 hour).
+    # Env: GOSAZ_ERRORS_IDEMPOTENCY_CACHE_TTL
+    cache_ttl: 3600
+    # Backend store for idempotency keys. One of: memory | database.
+    # Production (multi-instance): use database.
+    # Env: GOSAZ_ERRORS_IDEMPOTENCY_STORE_TYPE
+    store_type: database
+    # Maximum JSON nesting depth accepted by idempotency request hashing.
+    # Env: GOSAZ_ERRORS_IDEMPOTENCY_MAX_NESTING_DEPTH
+    max_nesting_depth: 10
+  http:
+    # Include Retry-After headers on 429/503 error responses when applicable.
+    # Env: GOSAZ_ERRORS_HTTP_INCLUDE_RETRY_AFTER
+    include_retry_after: true
+    # Include RFC 8288 Link headers on error responses when documentation links exist.
+    # Env: GOSAZ_ERRORS_HTTP_INCLUDE_LINK_HEADER
+    include_link_header: true
+    # Use application/problem+json as the Content-Type for error responses.
+    # Env: GOSAZ_ERRORS_HTTP_PROBLEM_JSON_CONTENT_TYPE
+    problem_json_content_type: true

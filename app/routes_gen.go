@@ -3,20 +3,54 @@
 package app
 
 import (
-	"github.com/gosaz-dev/ecommerce-example/app/accounts"
-	"github.com/gosaz-dev/ecommerce-example/app/cart"
+	"github.com/gosaz-dev/ecommerce-example/app/auth"
+	"github.com/gosaz-dev/ecommerce-example/app/b2b"
 	"github.com/gosaz-dev/ecommerce-example/app/catalog"
+	"github.com/gosaz-dev/ecommerce-example/app/engagement"
+	"github.com/gosaz-dev/ecommerce-example/app/fulfillment"
+	"github.com/gosaz-dev/ecommerce-example/app/giftcards"
 	"github.com/gosaz-dev/ecommerce-example/app/inventory"
+	"github.com/gosaz-dev/ecommerce-example/app/loyalty"
+	"github.com/gosaz-dev/ecommerce-example/app/notifications"
 	"github.com/gosaz-dev/ecommerce-example/app/orders"
+	"github.com/gosaz-dev/ecommerce-example/app/payments"
+	"github.com/gosaz-dev/ecommerce-example/app/promotions"
+	"github.com/gosaz-dev/ecommerce-example/app/suppliers"
 
+	"github.com/gosaz-dev/gosaz/api"
 	"github.com/gosaz-dev/gosaz/server"
 )
 
 // RegisterAll registers generated REST API routes for all apps.
 func RegisterAll(router *server.Router) {
-	accounts.RegisterAPIRoutes(router)
-	cart.RegisterAPIRoutes(router)
+	auth.RegisterAPIRoutes(router)
+	b2b.RegisterAPIRoutes(router)
 	catalog.RegisterAPIRoutes(router)
+	engagement.RegisterAPIRoutes(router)
+	fulfillment.RegisterAPIRoutes(router)
+	giftcards.RegisterAPIRoutes(router)
 	inventory.RegisterAPIRoutes(router)
+	loyalty.RegisterAPIRoutes(router)
+	notifications.RegisterAPIRoutes(router)
 	orders.RegisterAPIRoutes(router)
+	payments.RegisterAPIRoutes(router)
+	promotions.RegisterAPIRoutes(router)
+	suppliers.RegisterAPIRoutes(router)
+}
+
+// RegisterAllOn registers generated REST API viewsets for all apps onto an existing api.Router.
+func RegisterAllOn(apiRouter *api.Router) {
+	auth.RegisterAPIRoutesOn(apiRouter)
+	b2b.RegisterAPIRoutesOn(apiRouter)
+	catalog.RegisterAPIRoutesOn(apiRouter)
+	engagement.RegisterAPIRoutesOn(apiRouter)
+	fulfillment.RegisterAPIRoutesOn(apiRouter)
+	giftcards.RegisterAPIRoutesOn(apiRouter)
+	inventory.RegisterAPIRoutesOn(apiRouter)
+	loyalty.RegisterAPIRoutesOn(apiRouter)
+	notifications.RegisterAPIRoutesOn(apiRouter)
+	orders.RegisterAPIRoutesOn(apiRouter)
+	payments.RegisterAPIRoutesOn(apiRouter)
+	promotions.RegisterAPIRoutesOn(apiRouter)
+	suppliers.RegisterAPIRoutesOn(apiRouter)
 }

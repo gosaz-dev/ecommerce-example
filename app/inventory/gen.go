@@ -9,89 +9,319 @@ import (
 	validate "github.com/gosaz-dev/gosaz/validate"
 )
 
-// InventoryLogGenerated struct definition
-type InventoryLogGenerated struct {
+// WarehouseGenerated struct definition
+type WarehouseGenerated struct {
 	schema.BaseSchema
-	Id             int64     `json:"id" db:"id" validate:""`
-	ProductId      int64     `json:"product_id" db:"product_id" validate:""`
-	VariantId      int64     `json:"variant_id" db:"variant_id" validate:""`
-	ChangeType     string    `json:"change_type" db:"change_type" validate:"required,max=32"`
-	Delta          int32     `json:"delta" db:"delta" validate:""`
-	QuantityBefore int32     `json:"quantity_before" db:"quantity_before" validate:""`
-	QuantityAfter  int32     `json:"quantity_after" db:"quantity_after" validate:""`
-	ReferenceType  string    `json:"reference_type" db:"reference_type" validate:"max=32"`
-	ReferenceId    int64     `json:"reference_id" db:"reference_id" validate:""`
-	ActorUserId    int64     `json:"actor_user_id" db:"actor_user_id" validate:""`
-	Note           string    `json:"note" db:"note" validate:"max=255"`
-	CreatedAt      time.Time `json:"created_at" db:"created_at" validate:""`
+	Id          int64     `json:"id" db:"id" validate:""`
+	Code        string    `json:"code" db:"code" validate:"required,unique,max=32"`
+	Name        string    `json:"name" db:"name" validate:"required,max=120"`
+	CountryCode string    `json:"country_code" db:"country_code" validate:"required,max=2"`
+	City        string    `json:"city" db:"city" validate:"required,max=100"`
+	Priority    int32     `json:"priority" db:"priority" validate:""`
+	IsActive    bool      `json:"is_active" db:"is_active" validate:""`
+	CreatedAt   time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at" validate:""`
 }
 
-// Fields returns the canonical schema fields for InventoryLog.
-func (InventoryLogGenerated) Fields() []schema.Field {
+// Fields returns the canonical schema fields for Warehouse.
+func (WarehouseGenerated) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
-		schema.Int64Field("product_id", schema.Required()),
-		schema.Int64Field("variant_id", schema.Optional()),
-		schema.StringField("change_type", schema.Required(), schema.MaxLength(32)),
-		schema.Int32Field("delta", schema.Required()),
-		schema.Int32Field("quantity_before", schema.Required()),
-		schema.Int32Field("quantity_after", schema.Required()),
-		schema.StringField("reference_type", schema.Optional(), schema.MaxLength(32)),
-		schema.Int64Field("reference_id", schema.Optional()),
-		schema.Int64Field("actor_user_id", schema.Optional()),
-		schema.StringField("note", schema.Optional(), schema.MaxLength(255)),
-		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd()),
+		schema.StringField("code", schema.Required(), schema.MaxLength(32), schema.Unique()),
+		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
+		schema.StringField("country_code", schema.Required(), schema.MaxLength(2)),
+		schema.StringField("city", schema.Required(), schema.MaxLength(100)),
+		schema.Int32Field("priority", schema.Optional(), schema.DBComment("Lower priority value is allocated first"), schema.Default(100)),
+		schema.BoolField("is_active", schema.Optional(), schema.Default(true)),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
-// Relations returns the canonical schema relations for InventoryLog.
-func (InventoryLogGenerated) Relations() []schema.Relation {
+// Relations returns the canonical schema relations for Warehouse.
+func (WarehouseGenerated) Relations() []schema.Relation {
 	return []schema.Relation{}
 }
 
-// Meta returns the table metadata for InventoryLog.
-func (InventoryLogGenerated) Meta() schema.Meta {
-	return schema.Meta{TableName: "inventory_logs"}
+// Meta returns the table metadata for Warehouse.
+func (WarehouseGenerated) Meta() schema.Meta {
+	return schema.Meta{TableName: "warehouses"}
 }
 
-// Validate validates the InventoryLog model
-func (m *InventoryLog) Validate() error {
+// Validate validates the Warehouse model
+func (m *Warehouse) Validate() error {
 	validator := validate.NewValidator()
 	return validate.ValidateModel(validator, m)
 }
 
-// InventoryLogObjects provides type-safe operations for InventoryLog
-// Uses generic orm.Manager[InventoryLog] and orm.BaseQuerySet[InventoryLog]
-var InventoryLogObjects = orm.MustNewManager[InventoryLog]("inventory_logs")
+// WarehouseObjects provides type-safe operations for Warehouse
+// Uses generic orm.Manager[Warehouse] and orm.BaseQuerySet[Warehouse]
+var WarehouseObjects = orm.MustNewManager[Warehouse]("warehouses")
 
-// InventoryLogFields provides type-safe, model-bound field references for InventoryLog.
-var InventoryLogFields = struct {
-	Id             orm.ModelField[InventoryLog, int64]
-	ProductId      orm.ModelField[InventoryLog, int64]
-	VariantId      orm.ModelField[InventoryLog, int64]
-	ChangeType     orm.ModelField[InventoryLog, string]
-	Delta          orm.ModelField[InventoryLog, int32]
-	QuantityBefore orm.ModelField[InventoryLog, int32]
-	QuantityAfter  orm.ModelField[InventoryLog, int32]
-	ReferenceType  orm.ModelField[InventoryLog, string]
-	ReferenceId    orm.ModelField[InventoryLog, int64]
-	ActorUserId    orm.ModelField[InventoryLog, int64]
-	Note           orm.ModelField[InventoryLog, string]
-	CreatedAt      orm.ModelField[InventoryLog, time.Time]
+// WarehouseFields provides type-safe, model-bound field references for Warehouse.
+var WarehouseFields = struct {
+	Id          orm.ModelField[Warehouse, int64]
+	Code        orm.ModelField[Warehouse, string]
+	Name        orm.ModelField[Warehouse, string]
+	CountryCode orm.ModelField[Warehouse, string]
+	City        orm.ModelField[Warehouse, string]
+	Priority    orm.ModelField[Warehouse, int32]
+	IsActive    orm.ModelField[Warehouse, bool]
+	CreatedAt   orm.ModelField[Warehouse, time.Time]
+	UpdatedAt   orm.ModelField[Warehouse, time.Time]
 }{
-	Id:             orm.NewModelField[InventoryLog, int64]("id", "inventory_logs"),
-	ProductId:      orm.NewModelField[InventoryLog, int64]("product_id", "inventory_logs"),
-	VariantId:      orm.NewModelField[InventoryLog, int64]("variant_id", "inventory_logs"),
-	ChangeType:     orm.NewModelField[InventoryLog, string]("change_type", "inventory_logs"),
-	Delta:          orm.NewModelField[InventoryLog, int32]("delta", "inventory_logs"),
-	QuantityBefore: orm.NewModelField[InventoryLog, int32]("quantity_before", "inventory_logs"),
-	QuantityAfter:  orm.NewModelField[InventoryLog, int32]("quantity_after", "inventory_logs"),
-	ReferenceType:  orm.NewModelField[InventoryLog, string]("reference_type", "inventory_logs"),
-	ReferenceId:    orm.NewModelField[InventoryLog, int64]("reference_id", "inventory_logs"),
-	ActorUserId:    orm.NewModelField[InventoryLog, int64]("actor_user_id", "inventory_logs"),
-	Note:           orm.NewModelField[InventoryLog, string]("note", "inventory_logs"),
-	CreatedAt:      orm.NewModelField[InventoryLog, time.Time]("created_at", "inventory_logs"),
+	Id:          orm.NewModelField[Warehouse, int64]("id", "warehouses"),
+	Code:        orm.NewModelField[Warehouse, string]("code", "warehouses"),
+	Name:        orm.NewModelField[Warehouse, string]("name", "warehouses"),
+	CountryCode: orm.NewModelField[Warehouse, string]("country_code", "warehouses"),
+	City:        orm.NewModelField[Warehouse, string]("city", "warehouses"),
+	Priority:    orm.NewModelField[Warehouse, int32]("priority", "warehouses"),
+	IsActive:    orm.NewModelField[Warehouse, bool]("is_active", "warehouses"),
+	CreatedAt:   orm.NewModelField[Warehouse, time.Time]("created_at", "warehouses"),
+	UpdatedAt:   orm.NewModelField[Warehouse, time.Time]("updated_at", "warehouses"),
 }
 
-// Deprecated: use InventoryLogFields. Removed in the next release.
-var InventoryLogFieldsInstance = InventoryLogFields
+// Deprecated: use WarehouseFields. Removed in the next release.
+var WarehouseFieldsInstance = WarehouseFields
+
+// StockItemGenerated struct definition
+type StockItemGenerated struct {
+	schema.BaseSchema
+	Id          int64     `json:"id" db:"id" validate:""`
+	WarehouseId int64     `json:"warehouse_id" db:"warehouse_id" validate:""`
+	VariantId   int64     `json:"variant_id" db:"variant_id" validate:""`
+	OnHand      int32     `json:"on_hand" db:"on_hand" validate:""`
+	Reserved    int32     `json:"reserved" db:"reserved" validate:""`
+	SafetyStock int32     `json:"safety_stock" db:"safety_stock" validate:""`
+	Version     int64     `json:"version" db:"version" validate:""`
+	CreatedAt   time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at" validate:""`
+}
+
+// Fields returns the canonical schema fields for StockItem.
+func (StockItemGenerated) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
+		schema.Int64Field("warehouse_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("variant_id", schema.Required(), schema.DBIndex()),
+		schema.Int32Field("on_hand", schema.Optional(), schema.DBComment("Physical units currently in warehouse"), schema.Default(0), schema.OperationOnly()),
+		schema.Int32Field("reserved", schema.Optional(), schema.DBComment("Units held for active reservations or unshipped orders"), schema.Default(0), schema.OperationOnly()),
+		schema.Int32Field("safety_stock", schema.Optional(), schema.DBComment("Low-stock alert threshold"), schema.Default(0)),
+		schema.Int64Field("version", schema.Optional(), schema.DBComment("Optimistic concurrency version"), schema.Default(1), schema.OperationOnly()),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow(), schema.Editable(false)),
+	}
+}
+
+// Relations returns the canonical schema relations for StockItem.
+func (StockItemGenerated) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("warehouse_id", "Warehouse", schema.OnDelete(schema.CascadeType("PROTECT")), schema.RelatedName("stock_items")),
+		schema.ForeignKeyField("variant_id", "ProductVariant", schema.OnDelete(schema.CascadeType("CASCADE")), schema.RelatedName("stock_items")),
+	}
+}
+
+// Meta returns the table metadata for StockItem.
+func (StockItemGenerated) Meta() schema.Meta {
+	return schema.Meta{TableName: "stock_items"}
+}
+
+// Validate validates the StockItem model
+func (m *StockItem) Validate() error {
+	validator := validate.NewValidator()
+	return validate.ValidateModel(validator, m)
+}
+
+// StockItemObjects provides type-safe operations for StockItem
+// Uses generic orm.Manager[StockItem] and orm.BaseQuerySet[StockItem]
+var StockItemObjects = orm.MustNewManager[StockItem]("stock_items")
+
+// StockItemFields provides type-safe, model-bound field references for StockItem.
+var StockItemFields = struct {
+	Id          orm.ModelField[StockItem, int64]
+	WarehouseId orm.ModelField[StockItem, int64]
+	VariantId   orm.ModelField[StockItem, int64]
+	OnHand      orm.ModelField[StockItem, int32]
+	Reserved    orm.ModelField[StockItem, int32]
+	SafetyStock orm.ModelField[StockItem, int32]
+	Version     orm.ModelField[StockItem, int64]
+	CreatedAt   orm.ModelField[StockItem, time.Time]
+	UpdatedAt   orm.ModelField[StockItem, time.Time]
+}{
+	Id:          orm.NewModelField[StockItem, int64]("id", "stock_items"),
+	WarehouseId: orm.NewModelField[StockItem, int64]("warehouse_id", "stock_items"),
+	VariantId:   orm.NewModelField[StockItem, int64]("variant_id", "stock_items"),
+	OnHand:      orm.NewModelField[StockItem, int32]("on_hand", "stock_items"),
+	Reserved:    orm.NewModelField[StockItem, int32]("reserved", "stock_items"),
+	SafetyStock: orm.NewModelField[StockItem, int32]("safety_stock", "stock_items"),
+	Version:     orm.NewModelField[StockItem, int64]("version", "stock_items"),
+	CreatedAt:   orm.NewModelField[StockItem, time.Time]("created_at", "stock_items"),
+	UpdatedAt:   orm.NewModelField[StockItem, time.Time]("updated_at", "stock_items"),
+}
+
+// Deprecated: use StockItemFields. Removed in the next release.
+var StockItemFieldsInstance = StockItemFields
+
+// StockReservationGenerated struct definition
+type StockReservationGenerated struct {
+	schema.BaseSchema
+	Id          int64     `json:"id" db:"id" validate:""`
+	StockItemId int64     `json:"stock_item_id" db:"stock_item_id" validate:""`
+	OrderId     int64     `json:"order_id" db:"order_id" validate:""`
+	CartId      int64     `json:"cart_id" db:"cart_id" validate:""`
+	Quantity    int32     `json:"quantity" db:"quantity" validate:""`
+	Status      string    `json:"status" db:"status" validate:"oneof=active committed released expired,max=20"`
+	ExpiresAt   time.Time `json:"expires_at" db:"expires_at" validate:"required"`
+	CreatedAt   time.Time `json:"created_at" db:"created_at" validate:""`
+	UpdatedAt   time.Time `json:"updated_at" db:"updated_at" validate:""`
+}
+
+// Fields returns the canonical schema fields for StockReservation.
+func (StockReservationGenerated) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
+		schema.Int64Field("stock_item_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("order_id", schema.Optional(), schema.DBIndex()),
+		schema.Int64Field("cart_id", schema.Optional(), schema.DBIndex()),
+		schema.Int32Field("quantity", schema.Required()),
+		schema.StringField("status", schema.Optional(), schema.MaxLength(20), schema.DBComment("active, committed, released, or expired"), schema.Default("active"), schema.OperationOnly()),
+		schema.DateTimeField("expires_at", schema.Required()),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.Optional(), schema.AutoNow(), schema.Editable(false)),
+	}
+}
+
+// Relations returns the canonical schema relations for StockReservation.
+func (StockReservationGenerated) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("stock_item_id", "StockItem", schema.OnDelete(schema.CascadeType("PROTECT")), schema.RelatedName("reservations")),
+		schema.ForeignKeyField("order_id", "Order", schema.OnDelete(schema.CascadeType("SET_NULL")), schema.RelatedName("stock_reservations")),
+		schema.ForeignKeyField("cart_id", "Cart", schema.OnDelete(schema.CascadeType("SET_NULL")), schema.RelatedName("stock_reservations")),
+	}
+}
+
+// Meta returns the table metadata for StockReservation.
+func (StockReservationGenerated) Meta() schema.Meta {
+	return schema.Meta{TableName: "stock_reservations"}
+}
+
+// Validate validates the StockReservation model
+func (m *StockReservation) Validate() error {
+	validator := validate.NewValidator()
+	return validate.ValidateModel(validator, m)
+}
+
+// StockReservationObjects provides type-safe operations for StockReservation
+// Uses generic orm.Manager[StockReservation] and orm.BaseQuerySet[StockReservation]
+var StockReservationObjects = orm.MustNewManager[StockReservation]("stock_reservations")
+
+// StockReservationFields provides type-safe, model-bound field references for StockReservation.
+var StockReservationFields = struct {
+	Id          orm.ModelField[StockReservation, int64]
+	StockItemId orm.ModelField[StockReservation, int64]
+	OrderId     orm.ModelField[StockReservation, int64]
+	CartId      orm.ModelField[StockReservation, int64]
+	Quantity    orm.ModelField[StockReservation, int32]
+	Status      orm.ModelField[StockReservation, string]
+	ExpiresAt   orm.ModelField[StockReservation, time.Time]
+	CreatedAt   orm.ModelField[StockReservation, time.Time]
+	UpdatedAt   orm.ModelField[StockReservation, time.Time]
+}{
+	Id:          orm.NewModelField[StockReservation, int64]("id", "stock_reservations"),
+	StockItemId: orm.NewModelField[StockReservation, int64]("stock_item_id", "stock_reservations"),
+	OrderId:     orm.NewModelField[StockReservation, int64]("order_id", "stock_reservations"),
+	CartId:      orm.NewModelField[StockReservation, int64]("cart_id", "stock_reservations"),
+	Quantity:    orm.NewModelField[StockReservation, int32]("quantity", "stock_reservations"),
+	Status:      orm.NewModelField[StockReservation, string]("status", "stock_reservations"),
+	ExpiresAt:   orm.NewModelField[StockReservation, time.Time]("expires_at", "stock_reservations"),
+	CreatedAt:   orm.NewModelField[StockReservation, time.Time]("created_at", "stock_reservations"),
+	UpdatedAt:   orm.NewModelField[StockReservation, time.Time]("updated_at", "stock_reservations"),
+}
+
+// Deprecated: use StockReservationFields. Removed in the next release.
+var StockReservationFieldsInstance = StockReservationFields
+
+// StockMovementGenerated struct definition
+type StockMovementGenerated struct {
+	schema.BaseSchema
+	Id            int64     `json:"id" db:"id" validate:""`
+	StockItemId   int64     `json:"stock_item_id" db:"stock_item_id" validate:""`
+	MovementType  string    `json:"movement_type" db:"movement_type" validate:"required,oneof=receive reserve release commit adjust return_restock transfer_in transfer_out,max=24"`
+	QuantityDelta int32     `json:"quantity_delta" db:"quantity_delta" validate:""`
+	OnHandAfter   int32     `json:"on_hand_after" db:"on_hand_after" validate:""`
+	ReservedAfter int32     `json:"reserved_after" db:"reserved_after" validate:""`
+	ReferenceType string    `json:"reference_type" db:"reference_type" validate:"max=40"`
+	ReferenceId   int64     `json:"reference_id" db:"reference_id" validate:""`
+	Reason        string    `json:"reason" db:"reason" validate:"max=255"`
+	ActorId       int64     `json:"actor_id" db:"actor_id" validate:""`
+	CreatedAt     time.Time `json:"created_at" db:"created_at" validate:""`
+}
+
+// Fields returns the canonical schema fields for StockMovement.
+func (StockMovementGenerated) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement(), schema.Required()),
+		schema.Int64Field("stock_item_id", schema.Required(), schema.DBIndex()),
+		schema.StringField("movement_type", schema.Required(), schema.MaxLength(24), schema.DBComment("receive, reserve, release, commit, adjust, return_restock, transfer_in, transfer_out")),
+		schema.Int32Field("quantity_delta", schema.Required()),
+		schema.Int32Field("on_hand_after", schema.Required()),
+		schema.Int32Field("reserved_after", schema.Required()),
+		schema.StringField("reference_type", schema.Optional(), schema.MaxLength(40)),
+		schema.Int64Field("reference_id", schema.Optional()),
+		schema.StringField("reason", schema.Optional(), schema.MaxLength(255)),
+		schema.Int64Field("actor_id", schema.Optional()),
+		schema.DateTimeField("created_at", schema.Optional(), schema.AutoNowAdd(), schema.Editable(false)),
+	}
+}
+
+// Relations returns the canonical schema relations for StockMovement.
+func (StockMovementGenerated) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("stock_item_id", "StockItem", schema.OnDelete(schema.CascadeType("PROTECT")), schema.RelatedName("movements")),
+	}
+}
+
+// Meta returns the table metadata for StockMovement.
+func (StockMovementGenerated) Meta() schema.Meta {
+	return schema.Meta{TableName: "stock_movements"}
+}
+
+// Validate validates the StockMovement model
+func (m *StockMovement) Validate() error {
+	validator := validate.NewValidator()
+	return validate.ValidateModel(validator, m)
+}
+
+// StockMovementObjects provides type-safe operations for StockMovement
+// Uses generic orm.Manager[StockMovement] and orm.BaseQuerySet[StockMovement]
+var StockMovementObjects = orm.MustNewManager[StockMovement]("stock_movements")
+
+// StockMovementFields provides type-safe, model-bound field references for StockMovement.
+var StockMovementFields = struct {
+	Id            orm.ModelField[StockMovement, int64]
+	StockItemId   orm.ModelField[StockMovement, int64]
+	MovementType  orm.ModelField[StockMovement, string]
+	QuantityDelta orm.ModelField[StockMovement, int32]
+	OnHandAfter   orm.ModelField[StockMovement, int32]
+	ReservedAfter orm.ModelField[StockMovement, int32]
+	ReferenceType orm.ModelField[StockMovement, string]
+	ReferenceId   orm.ModelField[StockMovement, int64]
+	Reason        orm.ModelField[StockMovement, string]
+	ActorId       orm.ModelField[StockMovement, int64]
+	CreatedAt     orm.ModelField[StockMovement, time.Time]
+}{
+	Id:            orm.NewModelField[StockMovement, int64]("id", "stock_movements"),
+	StockItemId:   orm.NewModelField[StockMovement, int64]("stock_item_id", "stock_movements"),
+	MovementType:  orm.NewModelField[StockMovement, string]("movement_type", "stock_movements"),
+	QuantityDelta: orm.NewModelField[StockMovement, int32]("quantity_delta", "stock_movements"),
+	OnHandAfter:   orm.NewModelField[StockMovement, int32]("on_hand_after", "stock_movements"),
+	ReservedAfter: orm.NewModelField[StockMovement, int32]("reserved_after", "stock_movements"),
+	ReferenceType: orm.NewModelField[StockMovement, string]("reference_type", "stock_movements"),
+	ReferenceId:   orm.NewModelField[StockMovement, int64]("reference_id", "stock_movements"),
+	Reason:        orm.NewModelField[StockMovement, string]("reason", "stock_movements"),
+	ActorId:       orm.NewModelField[StockMovement, int64]("actor_id", "stock_movements"),
+	CreatedAt:     orm.NewModelField[StockMovement, time.Time]("created_at", "stock_movements"),
+}
+
+// Deprecated: use StockMovementFields. Removed in the next release.
+var StockMovementFieldsInstance = StockMovementFields

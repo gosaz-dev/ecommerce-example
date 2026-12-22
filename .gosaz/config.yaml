@@ -1,3 +1,0 @@
-# Gosaz CLI Configuration
-default_database: postgres
-default_template: simple

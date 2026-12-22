@@ -1,0 +1,520 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Gosaz Shop — Enterprise B2C &amp; B2B Commerce</title>
+  <style>
+    :root { --bg:#0b0f17; --surface:#121826; --card:#171f31; --border:#253047; --text:#eef2fb; --muted:#b0bdd4; --accent:#1d4ed8; --accent-hover:#1e40af; --accent2:#15803d; --danger:#dc2626; }
+    * { box-sizing:border-box; }
+    body { margin:0; font-family:system-ui,-apple-system,Segoe UI,Roboto,sans-serif; background:var(--bg); color:var(--text); }
+    header { position:sticky; top:0; z-index:20; background:rgba(11,15,23,.94); backdrop-filter:blur(10px); border-bottom:1px solid var(--border); padding:14px 24px; display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; }
+    .brand { font-weight:800; font-size:1.15rem; letter-spacing:.02em; display:flex; align-items:center; gap:8px; margin:0; }
+    .brand span { color:#60a5fa; }
+    .nav { display:flex; align-items:center; gap:8px; flex-wrap:wrap; }
+    a.link, button { font:inherit; cursor:pointer; border-radius:8px; border:1px solid var(--border); background:var(--card); color:var(--text); padding:8px 13px; text-decoration:none; font-size:.88rem; }
+    button:focus-visible, input:focus-visible, select:focus-visible, a:focus-visible { outline:2px solid #60a5fa; outline-offset:2px; }
+    button.primary { background:var(--accent); border-color:var(--accent); color:#ffffff; font-weight:600; }
+    button.primary:hover { background:var(--accent-hover); }
+    button.success { background:var(--accent2); border-color:var(--accent2); color:#ffffff; font-weight:600; }
+    button.danger { background:transparent; border-color:#f87171; color:#fca5a5; }
+    main { max-width:1240px; margin:0 auto; padding:24px; }
+    .hero { display:flex; justify-content:space-between; align-items:flex-end; gap:16px; flex-wrap:wrap; margin-bottom:20px; }
+    .hero h1 { margin:0; font-size:1.65rem; font-weight:800; }
+    .hero p { margin:4px 0 0; color:var(--muted); font-size:.92rem; }
+    .toolbar { display:flex; gap:12px; margin-bottom:20px; flex-wrap:wrap; align-items:center; }
+    input, select, textarea { font:inherit; background:var(--surface); border:1px solid var(--border); color:var(--text); padding:9px 12px; border-radius:8px; }
+    label.field-label { display:block; font-size:.8rem; color:var(--muted); margin-bottom:4px; }
+    .grid { display:grid; grid-template-columns:repeat(auto-fill, minmax(290px, 1fr)); gap:18px; }
+    .card { background:var(--card); border:1px solid var(--border); border-radius:14px; overflow:hidden; display:flex; flex-direction:column; }
+    .card img { width:100%; height:185px; object-fit:cover; background:#0f1624; }
+    .card-body { padding:16px; display:flex; flex-direction:column; gap:10px; flex:1; }
+    .meta { font-size:.78rem; color:var(--muted); display:flex; justify-content:space-between; }
+    .title { font-weight:700; font-size:1.05rem; margin:0; }
+    .title button { background:none; border:none; padding:0; text-align:left; font-weight:700; font-size:1.05rem; color:var(--text); }
+    .sub { font-size:.86rem; color:var(--muted); margin:0; line-height:1.4; }
+    .price-row { display:flex; align-items:baseline; gap:8px; }
+    .price { font-size:1.2rem; font-weight:700; }
+    .compare { font-size:.88rem; color:var(--muted); text-decoration:line-through; }
+    .stock { font-size:.78rem; color:#4ade80; }
+    .stock.out { color:#fca5a5; }
+    .actions-row { display:flex; gap:8px; margin-top:auto; }
+    .actions-row button.primary { flex:1; }
+    .drawer { position:fixed; top:0; right:0; width:430px; max-width:95vw; height:100vh; background:var(--surface); border-left:1px solid var(--border); z-index:40; padding:20px; display:none; flex-direction:column; gap:12px; overflow-y:auto; }
+    .drawer.open { display:flex; }
+    .modal-backdrop { position:fixed; inset:0; background:rgba(0,0,0,.68); z-index:45; display:none; align-items:center; justify-content:center; padding:16px; }
+    .modal-backdrop.open { display:flex; }
+    .modal { background:var(--surface); border:1px solid var(--border); border-radius:14px; max-width:680px; width:100%; max-height:90vh; overflow-y:auto; padding:22px; display:flex; flex-direction:column; gap:14px; }
+    .item-row { display:flex; justify-content:space-between; align-items:center; gap:8px; padding:10px 0; border-bottom:1px solid var(--border); font-size:.9rem; flex-wrap:wrap; }
+    .toast { position:fixed; bottom:20px; right:20px; background:var(--card); border:1px solid #60a5fa; padding:12px 16px; border-radius:10px; z-index:50; display:none; max-width:420px; font-size:.9rem; }
+    .panel { background:var(--surface); border:1px solid var(--border); border-radius:12px; padding:18px; margin-top:24px; }
+    .panel h2 { margin:0 0 12px; font-size:1.15rem; }
+    .enterprise-grid { display:grid; grid-template-columns:repeat(auto-fit, minmax(340px, 1fr)); gap:18px; margin-top:24px; }
+    .badge { display:inline-block; padding:2px 8px; border-radius:999px; font-size:.76rem; background:rgba(96,165,250,.18); border:1px solid rgba(96,165,250,.45); color:#bfdbfe; }
+    .specs { display:grid; grid-template-columns:repeat(auto-fill, minmax(160px, 1fr)); gap:8px; }
+    .spec-box { background:var(--card); border:1px solid var(--border); border-radius:8px; padding:8px 10px; font-size:.82rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="brand">GOSAZ<span>SHOP</span></div>
+    <nav class="nav" aria-label="Primary navigation">
+      <span id="userBadge" style="font-size:.85rem;color:var(--muted)">Guest</span>
+      <button type="button" onclick="demoLogin('alice@example.com','CustomerPass123!')">Demo VIP / B2B (Alice)</button>
+      <button type="button" onclick="demoLogin('admin@gosaz-shop.local','AdminPass1234!')">Demo Admin</button>
+      <button type="button" id="logoutBtn" style="display:none" onclick="logout()">Logout</button>
+      <a class="link" href="/admin/" target="_blank" rel="noopener">Admin Panel</a>
+      <a class="link" href="/api/openapi.json" target="_blank" rel="noopener">OpenAPI 3.0</a>
+      <button type="button" class="primary" onclick="toggleDrawer()">Cart (<span id="cartCount">0</span>)</button>
+    </nav>
+  </header>
+
+  <main>
+    <section class="hero">
+      <div>
+        <h1>Enterprise Catalog &amp; Commerce Storefront</h1>
+        <p>Powered by Gosaz v0.7.0 — multi-warehouse inventory, B2B contract quotes, digital gift cards, loyalty ledger, and idempotent checkout.</p>
+      </div>
+      <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+        <label for="gcLookupInput" style="font-size:.82rem;color:var(--muted)">Gift Card:</label>
+        <input id="gcLookupInput" aria-label="Lookup gift card balance" placeholder="e.g. GIFT-VIP-100" style="width:170px" />
+        <button type="button" onclick="lookupGiftCard()">Check Balance</button>
+      </div>
+    </section>
+
+    <section class="toolbar" aria-label="Catalog filters">
+      <input id="searchInput" aria-label="Search products" placeholder="Search products..." oninput="loadCatalog()" style="min-width:260px" />
+      <select id="categorySelect" aria-label="Filter by category" onchange="loadCatalog()">
+        <option value="">All Categories</option>
+        <option value="audio">Audio</option>
+        <option value="workspace">Workspace</option>
+        <option value="carry-travel">Carry &amp; Travel</option>
+        <option value="lighting">Lighting</option>
+        <option value="coffee-kitchen">Coffee &amp; Kitchen</option>
+      </select>
+      <span style="font-size:.84rem;color:var(--muted)">Coupons: <code>GOSAZ20</code> · <code>SAVE25</code> · <code>FREESHIP</code> · Gift Card: <code>GIFT-VIP-100</code></span>
+    </section>
+
+    <section aria-label="Product catalog">
+      <h2 style="font-size:1.1rem;margin:0 0 14px">Featured Products</h2>
+      <div id="catalogGrid" class="grid"></div>
+    </section>
+
+    <div id="accountWorkspace" style="display:none">
+      <section class="panel" aria-labelledby="ordersHeading">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap">
+          <h2 id="ordersHeading" style="margin:0">My Orders &amp; Gift Card Settlement</h2>
+          <div style="display:flex;gap:8px;align-items:center">
+            <input id="orderGcCode" aria-label="Gift card code for order payment" placeholder="Gift card code" value="GIFT-VIP-100" style="width:160px" />
+            <button type="button" onclick="loadOrders()">Refresh Orders</button>
+          </div>
+        </div>
+        <div id="ordersList" style="margin-top:12px"></div>
+      </section>
+
+      <div class="enterprise-grid">
+        <section class="panel" style="margin-top:0" aria-labelledby="loyaltyHeading">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h2 id="loyaltyHeading" style="margin:0">Loyalty &amp; Rewards Wallet</h2>
+            <button type="button" class="primary" onclick="redeemLoyalty()">Redeem 500 pts ($5)</button>
+          </div>
+          <div id="loyaltySummary" style="margin-top:12px;font-size:.9rem;color:var(--muted)">Loading loyalty wallet...</div>
+        </section>
+
+        <section class="panel" style="margin-top:0" aria-labelledby="b2bHeading">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <h2 id="b2bHeading" style="margin:0">B2B Organization &amp; RFQs</h2>
+            <button type="button" onclick="loadB2B()">Refresh B2B</button>
+          </div>
+          <div id="b2bSummary" style="margin-top:12px;font-size:.9rem;color:var(--muted)">Loading B2B accounts...</div>
+        </section>
+      </div>
+    </div>
+  </main>
+
+  <aside id="cartDrawer" class="drawer" aria-label="Shopping cart">
+    <div style="display:flex;justify-content:space-between;align-items:center">
+      <h2 style="margin:0;font-size:1.15rem">Shopping Cart</h2>
+      <button type="button" onclick="toggleDrawer()">Close</button>
+    </div>
+    <div id="cartItems"></div>
+    <div style="display:flex;gap:8px">
+      <input id="couponInput" aria-label="Coupon code" placeholder="Coupon code (e.g. GOSAZ20)" style="flex:1" />
+      <button type="button" onclick="applyCoupon()">Apply</button>
+    </div>
+    <div id="cartSummary" style="font-weight:700;font-size:1.05rem">Subtotal: $0.00</div>
+    <hr style="border:0;border-top:1px solid var(--border);width:100%" />
+    <h3 style="margin:4px 0;font-size:.98rem">Shipping Address</h3>
+    <div><label class="field-label" for="shipName">Recipient name</label><input id="shipName" value="Alice Chen" style="width:100%" /></div>
+    <div><label class="field-label" for="shipLine1">Street address</label><input id="shipLine1" value="742 Evergreen Terrace" style="width:100%" /></div>
+    <div style="display:flex;gap:8px">
+      <div style="flex:1"><label class="field-label" for="shipCity">City</label><input id="shipCity" value="San Francisco" style="width:100%" /></div>
+      <div style="width:110px"><label class="field-label" for="shipPostal">Postal</label><input id="shipPostal" value="94107" style="width:100%" /></div>
+      <div style="width:72px"><label class="field-label" for="shipCountry">CC</label><input id="shipCountry" value="US" style="width:100%" /></div>
+    </div>
+    <div><label class="field-label" for="guestEmail">Guest email (if not signed in)</label><input id="guestEmail" placeholder="guest@example.com" style="width:100%" /></div>
+    <button type="button" class="success" onclick="checkout()">Place Order (Idempotent)</button>
+  </aside>
+
+  <div id="productModal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <div class="modal">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:12px">
+        <h2 id="modalTitle" style="margin:0;font-size:1.25rem">Product Details</h2>
+        <button type="button" onclick="closeProductModal()">Close</button>
+      </div>
+      <div id="modalBody"></div>
+    </div>
+  </div>
+
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script>
+    let authToken = localStorage.getItem('gosaz_token') || '';
+    let cartState = { cart_id: 0, items: [], subtotal_cents: 0, coupon_code: '' };
+
+    function fmt(cents) { return '$' + ((Number(cents) || 0) / 100).toFixed(2); }
+    function esc(s) {
+      return String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[c]));
+    }
+    function toast(msg) {
+      const el = document.getElementById('toast');
+      el.textContent = msg; el.style.display = 'block';
+      clearTimeout(window._t); window._t = setTimeout(() => el.style.display = 'none', 4200);
+    }
+    function formatErr(data, res, fallback) {
+      const msg = (data && (data.detail || data.error || data.message)) || fallback;
+      const reqId = (data && data.request_id) || (res && res.headers.get('X-Request-ID')) || '';
+      return reqId ? `${msg} [req: ${reqId}]` : msg;
+    }
+    function headers(extra = {}) {
+      const h = { 'Content-Type': 'application/json', ...extra };
+      if (authToken) h['Authorization'] = 'Bearer ' + authToken;
+      return h;
+    }
+    function toggleDrawer() { document.getElementById('cartDrawer').classList.toggle('open'); }
+    function closeProductModal() { document.getElementById('productModal').classList.remove('open'); }
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        closeProductModal();
+        document.getElementById('cartDrawer').classList.remove('open');
+      }
+    });
+
+    async function refreshMe() {
+      if (!authToken) {
+        document.getElementById('userBadge').textContent = 'Guest';
+        document.getElementById('logoutBtn').style.display = 'none';
+        document.getElementById('accountWorkspace').style.display = 'none';
+        return;
+      }
+      const res = await fetch('/api/auth/me', { headers: headers() });
+      if (!res.ok) { authToken = ''; localStorage.removeItem('gosaz_token'); return refreshMe(); }
+      const me = await res.json();
+      document.getElementById('userBadge').textContent = (me.username || me.email) + (me.is_staff ? ' (Staff)' : '');
+      document.getElementById('logoutBtn').style.display = 'inline-block';
+      document.getElementById('accountWorkspace').style.display = 'block';
+      await Promise.all([loadOrders(), loadLoyalty(), loadB2B()]);
+    }
+
+    async function demoLogin(email, password) {
+      const res = await fetch('/api/auth/login', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ email, password })
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Login failed'));
+      authToken = data.session_key || data.token || '';
+      localStorage.setItem('gosaz_token', authToken);
+      toast('Signed in as ' + email);
+      await refreshMe();
+      await loadCart();
+    }
+
+    async function logout() {
+      if (authToken) {
+        await fetch('/api/auth/logout', { method: 'POST', headers: headers() }).catch(() => {});
+      }
+      authToken = ''; localStorage.removeItem('gosaz_token');
+      await refreshMe(); await loadCart(); toast('Signed out (session revoked)');
+    }
+
+    async function loadCatalog() {
+      const q = encodeURIComponent(document.getElementById('searchInput').value);
+      const cat = encodeURIComponent(document.getElementById('categorySelect').value);
+      const res = await fetch(`/api/v1/storefront/catalog?q=${q}&category=${cat}`);
+      const data = await res.json();
+      const grid = document.getElementById('catalogGrid');
+      grid.innerHTML = (data.products || []).map(p => {
+        const v0 = (p.variants || [])[0];
+        if (!v0) return '';
+        const opts = p.variants.map(v => `<option value="${v.id}" data-price="${v.price_cents}" data-cmp="${v.compare_at_cents||0}" data-avail="${v.available}">${esc(v.title)} — ${fmt(v.price_cents)} (${v.available} in stock)</option>`).join('');
+        return `<article class="card">
+          <img src="${esc(p.image_url)}" alt="${esc(p.title)}" width="800" height="500" />
+          <div class="card-body">
+            <div class="meta"><span>${esc(p.brand)} · ${esc(p.category)}</span><span>${p.review_count ? '★ ' + p.avg_rating + ' (' + p.review_count + ')' : 'New'}</span></div>
+            <h3 class="title"><button type="button" onclick="openProductDetail('${esc(p.slug)}')">${esc(p.title)}</button></h3>
+            <p class="sub">${esc(p.subtitle)}</p>
+            <select id="var-${p.id}" aria-label="Select variant for ${esc(p.title)}" onchange="syncVariant(${p.id})">${opts}</select>
+            <div class="price-row">
+              <span class="price" id="price-${p.id}">${fmt(v0.price_cents)}</span>
+              <span class="compare" id="cmp-${p.id}">${v0.compare_at_cents ? fmt(v0.compare_at_cents) : ''}</span>
+            </div>
+            <div class="stock ${v0.available <= 0 ? 'out' : ''}" id="stock-${p.id}">${v0.available > 0 ? v0.available + ' available across warehouses' : 'Out of stock'}</div>
+            <div class="actions-row">
+              <button type="button" class="primary" onclick="addToCart(${p.id})">Add to Cart</button>
+              <button type="button" onclick="openProductDetail('${esc(p.slug)}')">Specs &amp; Reviews</button>
+            </div>
+          </div>
+        </article>`;
+      }).join('');
+    }
+
+    async function openProductDetail(slug) {
+      const res = await fetch('/api/v1/storefront/products/' + encodeURIComponent(slug));
+      const p = await res.json();
+      if (!res.ok) return toast(formatErr(p, res, 'Could not load product'));
+      document.getElementById('modalTitle').textContent = p.title;
+      const attrs = p.attributes && typeof p.attributes === 'object' ? Object.entries(p.attributes) : [];
+      const specsHTML = attrs.length
+        ? `<div class="specs">${attrs.map(([k, v]) => `<div class="spec-box"><div style="color:var(--muted);font-size:.74rem">${esc(k)}</div><strong>${esc(typeof v === 'object' ? JSON.stringify(v) : v)}</strong></div>`).join('')}</div>`
+        : '<p style="color:var(--muted)">No technical specifications listed.</p>';
+      const revHTML = (p.reviews || []).length
+        ? p.reviews.map(r => `<div class="item-row" style="align-items:flex-start">
+            <div>
+              <strong>${esc(r.title)}</strong> <span class="badge">★ ${r.rating}/5</span> ${r.verified_purchase ? '<span class="badge">Verified Purchase</span>' : ''}
+              <div style="color:var(--muted);font-size:.84rem;margin-top:4px">${esc(r.body)}</div>
+              <div style="color:var(--muted);font-size:.76rem;margin-top:2px">By ${esc(r.author)}</div>
+            </div>
+          </div>`).join('')
+        : '<p style="color:var(--muted)">No reviews yet.</p>';
+      document.getElementById('modalBody').innerHTML = `
+        <p style="margin:0;color:var(--muted)">${esc(p.brand)} · ${esc(p.category)}</p>
+        <p style="margin:0;line-height:1.5">${esc(p.description || p.subtitle)}</p>
+        <h3 style="margin:6px 0 0;font-size:.98rem">Technical Specifications (Native JSONB)</h3>
+        ${specsHTML}
+        <h3 style="margin:6px 0 0;font-size:.98rem">Customer Reviews (${(p.reviews || []).length})</h3>
+        ${revHTML}
+      `;
+      document.getElementById('productModal').classList.add('open');
+    }
+
+    async function loadCart() {
+      const res = await fetch('/api/v1/cart/', { headers: headers() });
+      if (!res.ok) return;
+      cartState = await res.json();
+      document.getElementById('cartCount').textContent = (cartState.items || []).reduce((s, i) => s + i.quantity, 0);
+      document.getElementById('couponInput').value = cartState.coupon_code || '';
+      document.getElementById('cartSummary').textContent = 'Subtotal: ' + fmt(cartState.subtotal_cents || 0) + (cartState.coupon_code ? ` (Coupon: ${cartState.coupon_code})` : '');
+      document.getElementById('cartItems').innerHTML = (cartState.items || []).length === 0
+        ? '<p style="color:var(--muted)">Your cart is empty.</p>'
+        : cartState.items.map(i => `<div class="item-row">
+            <div><strong>${esc(i.product_title)}</strong><div style="color:var(--muted);font-size:.8rem">${esc(i.variant_title)} × ${i.quantity}</div></div>
+            <div style="display:flex;align-items:center;gap:8px">
+              <span>${fmt(i.line_total_cents)}</span>
+              <button type="button" class="danger" aria-label="Remove ${esc(i.variant_title)}" onclick="removeItem(${i.variant_id})">×</button>
+            </div>
+          </div>`).join('');
+    }
+
+    function syncVariant(productId) {
+      const sel = document.getElementById('var-' + productId);
+      const opt = sel.options[sel.selectedIndex];
+      const price = Number(opt.dataset.price || 0);
+      const cmp = Number(opt.dataset.cmp || 0);
+      const avail = Number(opt.dataset.avail || 0);
+      document.getElementById('price-' + productId).textContent = fmt(price);
+      document.getElementById('cmp-' + productId).textContent = cmp > 0 ? fmt(cmp) : '';
+      const stockEl = document.getElementById('stock-' + productId);
+      stockEl.textContent = avail > 0 ? avail + ' available across warehouses' : 'Out of stock';
+      stockEl.className = 'stock' + (avail <= 0 ? ' out' : '');
+    }
+
+    async function addToCart(productId) {
+      const sel = document.getElementById('var-' + productId);
+      const variantId = Number(sel.value);
+      const existing = (cartState.items || []).find(i => i.variant_id === variantId);
+      const qty = existing ? existing.quantity + 1 : 1;
+      const res = await fetch('/api/v1/cart/items', {
+        method: 'POST', headers: headers(),
+        body: JSON.stringify({ variant_id: variantId, quantity: qty })
+      });
+      const data = await res.json().catch(() => null);
+      if (!res.ok) return toast(formatErr(data, res, 'Failed to add to cart'));
+      await loadCart();
+      toast('Added to cart');
+    }
+
+    async function removeItem(variantId) {
+      await fetch('/api/v1/cart/items/' + variantId, { method: 'DELETE', headers: headers() });
+      await loadCart();
+    }
+
+    async function applyCoupon() {
+      const code = document.getElementById('couponInput').value.trim();
+      const res = await fetch('/api/v1/cart/coupon', {
+        method: 'POST', headers: headers(), body: JSON.stringify({ code })
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Invalid coupon'));
+      await loadCart();
+      toast(code ? 'Coupon applied: ' + code.toUpperCase() : 'Coupon removed');
+    }
+
+    async function lookupGiftCard() {
+      const code = document.getElementById('gcLookupInput').value.trim();
+      if (!code) return toast('Enter a gift card code');
+      const res = await fetch('/api/v1/giftcards/lookup?code=' + encodeURIComponent(code));
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Gift card not found'));
+      toast(`${data.code}: ${fmt(data.balance_cents)} remaining (${data.status})`);
+    }
+
+    async function checkout() {
+      const idemKey = 'chk-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+      const res = await fetch('/api/v1/checkout', {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': idemKey }),
+        body: JSON.stringify({
+          cart_id: cartState.cart_id,
+          coupon_code: cartState.coupon_code || document.getElementById('couponInput').value.trim(),
+          guest_email: document.getElementById('guestEmail').value.trim(),
+          shipping_address: {
+            recipient_name: document.getElementById('shipName').value.trim(),
+            line1: document.getElementById('shipLine1').value.trim(),
+            city: document.getElementById('shipCity').value.trim(),
+            postal_code: document.getElementById('shipPostal').value.trim(),
+            country_code: document.getElementById('shipCountry').value.trim().toUpperCase()
+          }
+        })
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Checkout failed'));
+      toast(`Order ${data.order_number} placed (${fmt(data.total_cents)})`);
+      toggleDrawer();
+      await loadCart();
+      await loadCatalog();
+      if (authToken) await loadOrders();
+    }
+
+    async function loadOrders() {
+      const res = await fetch('/api/v1/orders/', { headers: headers() });
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.results || data || [];
+      document.getElementById('ordersList').innerHTML = list.length === 0
+        ? '<p style="color:var(--muted)">No orders yet.</p>'
+        : list.map(o => `<div class="item-row">
+            <div>
+              <strong>${esc(o.order_number)}</strong> · <span class="badge">${esc(o.status)}</span> · <span style="color:var(--muted)">${esc(o.payment_status)} / ${esc(o.fulfillment_status)}</span>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+              <strong>${fmt(o.total_cents)}</strong>
+              ${o.status === 'pending_payment' ? `<button type="button" class="success" onclick="payOrder(${o.id})">Pay Card</button><button type="button" onclick="payWithGiftCard(${o.id})">Apply Gift Card</button>` : ''}
+              ${['pending_payment','paid','processing'].includes(o.status) ? `<button type="button" class="danger" onclick="cancelOrder(${o.id})">Cancel</button>` : ''}
+            </div>
+          </div>`).join('');
+    }
+
+    async function payOrder(id) {
+      const res = await fetch(`/api/v1/orders/${id}/pay`, {
+        method: 'POST', headers: headers({ 'Idempotency-Key': 'pay-' + id + '-' + Date.now() }), body: '{}'
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Payment failed'));
+      toast(`Paid! Earned ${data.loyalty_earned} loyalty points`);
+      await Promise.all([loadOrders(), loadLoyalty()]);
+    }
+
+    async function payWithGiftCard(orderId) {
+      const code = document.getElementById('orderGcCode').value.trim();
+      if (!code) return toast('Enter a gift card code first');
+      const res = await fetch('/api/v1/giftcards/redeem', {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': 'gc-' + orderId + '-' + Date.now() }),
+        body: JSON.stringify({ code, order_id: orderId })
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Gift card redemption failed'));
+      toast(`Redeemed ${fmt(data.redeemed_cents)} (card balance: ${fmt(data.remaining_balance_cents)})`);
+      await Promise.all([loadOrders(), loadLoyalty()]);
+    }
+
+    async function cancelOrder(id) {
+      const res = await fetch(`/api/v1/orders/${id}/cancel`, { method: 'POST', headers: headers(), body: '{}' });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Cancel failed'));
+      toast(`Order cancelled (released ${data.released_units} units)`);
+      loadOrders(); loadCatalog();
+    }
+
+    async function loadLoyalty() {
+      const res = await fetch('/api/v1/loyalty/summary', { headers: headers() });
+      if (!res.ok) return;
+      const d = await res.json();
+      const txs = (d.transactions || []).slice(0, 5).map(t => `<div class="item-row"><span>${esc(t.reason)}</span><strong>${t.points_delta > 0 ? '+' : ''}${t.points_delta} pts</strong></div>`).join('');
+      document.getElementById('loyaltySummary').innerHTML = `
+        <div style="display:flex;gap:12px;align-items:center;margin-bottom:10px">
+          <span class="badge">${esc(String(d.customer_tier || 'standard').toUpperCase())} TIER</span>
+          <strong style="font-size:1.1rem;color:var(--text)">${d.loyalty_points || 0} pts</strong>
+          <span>(${fmt(d.redeemable_cents || 0)} redeemable)</span>
+        </div>
+        ${txs || '<p style="margin:0">No loyalty ledger entries yet.</p>'}
+      `;
+    }
+
+    async function redeemLoyalty() {
+      const res = await fetch('/api/v1/loyalty/redeem', {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': 'loy-' + Date.now() }),
+        body: JSON.stringify({ points: 500 })
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Loyalty redemption failed'));
+      toast(`Issued store credit gift card ${data.gift_card_code} (${fmt(data.credit_cents)})`);
+      document.getElementById('orderGcCode').value = data.gift_card_code;
+      await loadLoyalty();
+    }
+
+    async function loadB2B() {
+      const [accRes, qRes] = await Promise.all([
+        fetch('/api/v1/b2b/my-accounts', { headers: headers() }),
+        fetch('/api/v1/quotes/', { headers: headers() })
+      ]);
+      if (!accRes.ok) return;
+      const accData = await accRes.json();
+      const qData = qRes.ok ? await qRes.json() : { results: [] };
+      const accounts = accData.accounts || [];
+      const quotes = qData.results || qData || [];
+      if (accounts.length === 0) {
+        document.getElementById('b2bSummary').innerHTML = '<p style="margin:0">Not linked to a B2B company account.</p>';
+        return;
+      }
+      const accHTML = accounts.map(a => `<div class="item-row">
+        <div><strong>${esc(a.name)}</strong> <span class="badge">${esc(a.payment_terms)}</span></div>
+        <span>Available Credit: <strong>${fmt(a.available_credit_cents)}</strong> / ${fmt(a.credit_limit_cents)}</span>
+      </div>`).join('');
+      const qHTML = quotes.slice(0, 5).map(q => `<div class="item-row">
+        <div><strong>${esc(q.quote_number)}</strong> · <span class="badge">${esc(q.status)}</span> · ${fmt(q.quoted_total_cents)}</div>
+        ${q.status === 'approved' ? `<button type="button" class="success" onclick="convertQuote(${q.id})">Convert to Order</button>` : ''}
+      </div>`).join('');
+      document.getElementById('b2bSummary').innerHTML = accHTML + (qHTML ? '<h3 style="font-size:.9rem;margin:10px 0 4px;color:var(--text)">Recent Quotes (RFQs)</h3>' + qHTML : '');
+    }
+
+    async function convertQuote(quoteId) {
+      const res = await fetch(`/api/v1/b2b/quotes/${quoteId}/convert`, {
+        method: 'POST',
+        headers: headers({ 'Idempotency-Key': 'qt-' + quoteId + '-' + Date.now() }),
+        body: '{}'
+      });
+      const data = await res.json();
+      if (!res.ok) return toast(formatErr(data, res, 'Quote conversion failed'));
+      toast(`Converted quote to B2B Order ${data.order_number} (${fmt(data.total_cents)})`);
+      await Promise.all([loadB2B(), loadOrders(), loadCatalog()]);
+    }
+
+    refreshMe(); loadCatalog(); loadCart();
+  </script>
+</body>
+</html>

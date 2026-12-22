@@ -1,46 +1,35 @@
 package catalog
 
-import (
-	"context"
-	"fmt"
-	"regexp"
-	"strings"
-	"time"
+import "github.com/gosaz-dev/gosaz/schema"
 
-	"github.com/gosaz-dev/gosaz/db"
-	"github.com/gosaz-dev/gosaz/orm"
-	"github.com/gosaz-dev/gosaz/schema"
-)
+// Brand represents a product brand or manufacturer.
+type Brand struct {
+	BrandGenerated
+}
 
-type dbContextKey struct{}
-
-// WithDB attaches database to ctx so model hooks run against that specific
-// database instead of package-global managers.
-func WithDB(ctx context.Context, database *db.DB) context.Context {
-	if database == nil {
-		return ctx
+func (Brand) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
+		schema.StringField("slug", schema.Required(), schema.Unique(), schema.MaxLength(140)),
+		schema.URLField("logo_url", schema.Optional(), schema.MaxLength(500)),
+		schema.TextField("description", schema.Optional()),
+		schema.BoolField("is_active", schema.Default(true)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
 	}
-	return context.WithValue(ctx, dbContextKey{}, database)
 }
 
-// DBFromContext returns the database attached by WithDB, or nil if unset.
-func DBFromContext(ctx context.Context) *db.DB {
-	if ctx == nil {
-		return nil
+func (Brand) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:    "brands",
+		TableComment: "Product brands and manufacturers",
+		API:          true,
+		OrderBy:      []string{"name"},
 	}
-	database, _ := ctx.Value(dbContextKey{}).(*db.DB)
-	return database
 }
 
-var nonAlnumRe = regexp.MustCompile(`[^a-z0-9]+`)
-
-func slugify(s string) string {
-	s = strings.ToLower(strings.TrimSpace(s))
-	s = nonAlnumRe.ReplaceAllString(s, "-")
-	return strings.Trim(s, "-")
-}
-
-// Category groups products into a hierarchical catalog tree.
+// Category represents a hierarchical product category.
 type Category struct {
 	CategoryGenerated
 }
@@ -48,148 +37,43 @@ type Category struct {
 func (Category) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("parent_id", schema.Optional()),
+		schema.Int64Field("parent_id", schema.Optional(), schema.DBIndex()),
 		schema.StringField("name", schema.Required(), schema.MaxLength(120)),
-		schema.StringField("slug", schema.Required(), schema.MaxLength(140), schema.Unique()),
+		schema.StringField("slug", schema.Required(), schema.Unique(), schema.MaxLength(140)),
 		schema.TextField("description", schema.Optional()),
-		schema.URLField("image_url", schema.Optional(), schema.MaxLength(500)),
-		schema.Int32Field("sort_order", schema.Required(), schema.Default(0)),
-		schema.Int32Field("level", schema.Required(), schema.Default(0)),
-		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
-		schema.DateTimeField("created_at", schema.AutoNowAdd()),
-		schema.DateTimeField("updated_at", schema.AutoNow()),
-	}
-}
-
-func (Category) Meta() schema.Meta {
-	return schema.Meta{
-		TableName:         "categories",
-		VerboseName:       "Category",
-		VerboseNamePlural: "Categories",
-		OrderBy:           []string{"sort_order", "name"},
-		Indexes: []schema.Index{
-			{Name: "idx_categories_parent", Fields: []string{"parent_id"}},
-		},
+		schema.Int32Field("position", schema.Default(0)),
+		schema.BoolField("is_active", schema.Default(true)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
 func (Category) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("parent_id", "Category", schema.OnDelete(schema.CascadeSET_NULL), schema.RelatedName("children")),
+		schema.ForeignKeyField("parent_id", "Category",
+			schema.OnDelete(schema.CascadeSET_NULL),
+			schema.RelatedName("children"),
+		),
 	}
 }
 
-func (Category) Hooks() *schema.ModelHooks {
-	return schema.NewModelHooks().
-		WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-			c, ok := instance.(*Category)
-			if !ok {
-				return nil
-			}
-			now := time.Now().UTC()
-			if c.CreatedAt.IsZero() {
-				c.CreatedAt = now
-			}
-			c.UpdatedAt = now
-			if strings.TrimSpace(c.Slug) == "" {
-				c.Slug = slugify(c.Name)
-			} else {
-				c.Slug = slugify(c.Slug)
-			}
-			if c.ParentId > 0 {
-				var catMgr *orm.Manager[Category]
-				if database := DBFromContext(ctx); database != nil {
-					catMgr, _ = orm.NewManagerWithDB[Category]("categories", database)
-				} else if CategoryObjects.Database() != nil {
-					catMgr = CategoryObjects
-				}
-				if catMgr != nil {
-					if qs, err := catMgr.Filter(CategoryFieldsInstance.Id.Eq(c.ParentId)); err == nil {
-						if parent, err := qs.Get(ctx); err == nil && parent != nil {
-							c.Level = parent.Level + 1
-						}
-					}
-				}
-			}
-			return nil
-		})
-}
-
-// Tag labels products for merchandising and faceted filtering.
-type Tag struct {
-	TagGenerated
-}
-
-func (Tag) Fields() []schema.Field {
-	return []schema.Field{
-		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.StringField("name", schema.Required(), schema.MaxLength(64)),
-		schema.StringField("slug", schema.Required(), schema.MaxLength(80), schema.Unique()),
-		schema.StringField("color", schema.Required(), schema.MaxLength(16), schema.MinLength(4), schema.Default("#2563eb")),
-	}
-}
-
-func (Tag) Meta() schema.Meta {
+func (Category) Meta() schema.Meta {
 	return schema.Meta{
-		TableName:         "tags",
-		VerboseName:       "Tag",
-		VerboseNamePlural: "Tags",
-		OrderBy:           []string{"name"},
-	}
-}
-
-func (Tag) Relations() []schema.Relation { return nil }
-
-func (Tag) Hooks() *schema.ModelHooks {
-	return schema.NewModelHooks().
-		WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-			t, ok := instance.(*Tag)
-			if !ok {
-				return nil
-			}
-			if strings.TrimSpace(t.Slug) == "" {
-				t.Slug = slugify(t.Name)
-			} else {
-				t.Slug = slugify(t.Slug)
-			}
-			return nil
-		})
-}
-
-// ProductTag is the explicit join table for Product <-> Tag many-to-many relations.
-type ProductTag struct {
-	ProductTagGenerated
-}
-
-func (ProductTag) Fields() []schema.Field {
-	return []schema.Field{
-		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("product_id", schema.Required()),
-		schema.Int64Field("tag_id", schema.Required()),
-	}
-}
-
-func (ProductTag) Meta() schema.Meta {
-	return schema.Meta{
-		TableName:         "product_tags",
-		VerboseName:       "Product Tag",
-		VerboseNamePlural: "Product Tags",
+		TableName:    "categories",
+		TableComment: "Hierarchical product taxonomy",
+		API:          true,
+		OrderBy:      []string{"position", "name"},
 		Constraints: []schema.Constraint{
-			{Type: schema.ConstraintTypeUnique, Name: "uq_product_tag", Fields: []string{"product_id", "tag_id"}},
+			{
+				Name:      "chk_categories_not_self_parent",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "parent_id IS NULL OR parent_id <> id",
+			},
 		},
 	}
 }
 
-func (ProductTag) Relations() []schema.Relation {
-	return []schema.Relation{
-		schema.ForeignKeyField("product_id", "Product", schema.OnDelete(schema.CascadeCASCADE)),
-		schema.ForeignKeyField("tag_id", "Tag", schema.OnDelete(schema.CascadeCASCADE)),
-	}
-}
-
-func (ProductTag) Hooks() *schema.ModelHooks { return nil }
-
-// Product represents a sellable catalog item.
+// Product represents a Standard Product Unit (SPU) containing one or more sellable variants.
 type Product struct {
 	ProductGenerated
 }
@@ -197,88 +81,59 @@ type Product struct {
 func (Product) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("category_id", schema.Required()),
-		schema.StringField("name", schema.Required(), schema.MaxLength(200)),
-		schema.StringField("slug", schema.Required(), schema.MaxLength(220), schema.Unique()),
-		schema.StringField("sku", schema.Required(), schema.MaxLength(64), schema.Unique()),
-		schema.StringField("short_description", schema.Optional(), schema.MaxLength(280)),
+		schema.Int64Field("brand_id", schema.Optional(), schema.DBIndex()),
+		schema.Int64Field("category_id", schema.Required(), schema.DBIndex()),
+		schema.StringField("title", schema.Required(), schema.MaxLength(200)),
+		schema.StringField("slug", schema.Required(), schema.Unique(), schema.MaxLength(220)),
+		schema.StringField("subtitle", schema.Optional(), schema.MaxLength(300)),
 		schema.TextField("description", schema.Optional()),
-		schema.StringField("image_url", schema.Optional(), schema.MaxLength(500)),
-		schema.DecimalField("price", schema.Required()),
-		schema.DecimalField("compare_at_price", schema.Optional()),
-		schema.DecimalField("cost_price", schema.Optional(), schema.MaxDigits(10), schema.DecimalPlaces(2), schema.WriteOnly()),
-		schema.Float32Field("weight_grams", schema.Optional(), schema.MinValue(0)),
-		schema.DateField("released_on", schema.Optional()),
-		schema.Int32Field("view_count", schema.Required(), schema.Default(0), schema.DBDefault("0"), schema.Editable(false)),
-		schema.Int32Field("stock_quantity", schema.Required(), schema.Default(0)),
-		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
-		schema.BoolField("is_featured", schema.Required(), schema.Default(false)),
-		schema.Float64Field("rating_average", schema.Required(), schema.Default(0.0)),
-		schema.Int32Field("rating_count", schema.Required(), schema.Default(0)),
-		schema.DateTimeField("created_at", schema.AutoNowAdd()),
-		schema.DateTimeField("updated_at", schema.AutoNow()),
-	}
-}
-
-func (Product) Meta() schema.Meta {
-	return schema.Meta{
-		TableName:         "products",
-		VerboseName:       "Product",
-		VerboseNamePlural: "Products",
-		OrderBy:           []string{"-is_featured", "-created_at"},
-		Indexes: []schema.Index{
-			{Name: "idx_products_category", Fields: []string{"category_id"}},
-			{Name: "idx_products_active_featured", Fields: []string{"is_active", "is_featured"}},
-		},
+		schema.StringField("status", schema.Default("draft"), schema.MaxLength(20), schema.ChoicesFromPairsOpts("draft", "Draft", "active", "Active", "archived", "Archived"), schema.DBComment("draft, active, or archived")),
+		schema.StringField("tax_class", schema.Default("standard"), schema.MaxLength(32), schema.ChoicesFromPairsOpts("standard", "Standard", "reduced", "Reduced", "exempt", "Tax Exempt")),
+		schema.JSONField("attributes", schema.Default("{}"), schema.DBComment("Arbitrary structured product specs")),
+		schema.StringField("seo_title", schema.Optional(), schema.MaxLength(200)),
+		schema.StringField("seo_description", schema.Optional(), schema.MaxLength(320)),
+		schema.DateTimeField("published_at", schema.Optional()),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
 func (Product) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("category_id", "Category", schema.OnDelete(schema.CascadePROTECT), schema.RelatedName("products")),
-		schema.ManyToManyField("tags", "Tag", schema.Through("product_tags"), schema.RelatedName("products")),
+		schema.ForeignKeyField("brand_id", "Brand",
+			schema.OnDelete(schema.CascadeSET_NULL),
+			schema.RelatedName("products"),
+		),
+		schema.ForeignKeyField("category_id", "Category",
+			schema.OnDelete(schema.CascadePROTECT),
+			schema.RelatedName("products"),
+		),
 	}
 }
 
-func (Product) Hooks() *schema.ModelHooks {
-	return schema.NewModelHooks().
-		WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-			p, ok := instance.(*Product)
-			if !ok {
-				return nil
-			}
-			now := time.Now().UTC()
-			if p.CreatedAt.IsZero() {
-				p.CreatedAt = now
-			}
-			p.UpdatedAt = now
-			if strings.TrimSpace(p.Slug) == "" {
-				p.Slug = slugify(p.Name)
-			} else {
-				p.Slug = slugify(p.Slug)
-			}
-			p.Sku = strings.ToUpper(strings.TrimSpace(p.Sku))
-			return nil
-		}).
-		WithClean(func(instance interface{}) error {
-			p, ok := instance.(*Product)
-			if !ok {
-				return nil
-			}
-			if p.Price < 0 {
-				return fmt.Errorf("price cannot be negative")
-			}
-			if p.CompareAtPrice > 0 && p.CompareAtPrice < p.Price {
-				return fmt.Errorf("compare_at_price must be greater than or equal to price")
-			}
-			if p.StockQuantity < 0 {
-				return fmt.Errorf("stock_quantity cannot be negative")
-			}
-			return nil
-		})
+func (Product) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:    "products",
+		TableComment: "Standard Product Units (SPUs) in the catalog",
+		API:          true,
+		OrderBy:      []string{"-created_at"},
+		Constraints: []schema.Constraint{
+			{
+				Name:      "chk_products_status",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "status IN ('draft', 'active', 'archived')",
+			},
+		},
+		Indexes: []schema.Index{
+			{
+				Name:   "idx_products_status_category",
+				Fields: []string{"status", "category_id"},
+			},
+		},
+	}
 }
 
-// ProductVariant models SKU-level options such as size and color.
+// ProductVariant represents a sellable SKU with concrete pricing and option values.
 type ProductVariant struct {
 	ProductVariantGenerated
 }
@@ -286,216 +141,231 @@ type ProductVariant struct {
 func (ProductVariant) Fields() []schema.Field {
 	return []schema.Field{
 		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("product_id", schema.Required()),
-		schema.StringField("sku", schema.Required(), schema.MaxLength(64), schema.Unique()),
-		schema.StringField("name", schema.Required(), schema.MaxLength(150)),
-		schema.StringField("option1_name", schema.Optional(), schema.MaxLength(64)),
-		schema.StringField("option1_value", schema.Optional(), schema.MaxLength(64)),
-		schema.StringField("option2_name", schema.Optional(), schema.MaxLength(64)),
-		schema.StringField("option2_value", schema.Optional(), schema.MaxLength(64)),
-		schema.DecimalField("price_override", schema.Optional()),
-		schema.Int32Field("stock_quantity", schema.Required(), schema.Default(0)),
-		schema.BoolField("is_default", schema.Required(), schema.Default(false)),
-		schema.BoolField("is_active", schema.Required(), schema.Default(true)),
-	}
-}
-
-func (ProductVariant) Meta() schema.Meta {
-	return schema.Meta{
-		TableName:         "product_variants",
-		VerboseName:       "Product Variant",
-		VerboseNamePlural: "Product Variants",
-		OrderBy:           []string{"-is_default", "id"},
-		Indexes: []schema.Index{
-			{Name: "idx_product_variants_product", Fields: []string{"product_id"}},
-		},
+		schema.Int64Field("product_id", schema.Required(), schema.DBIndex()),
+		schema.StringField("sku", schema.Required(), schema.Unique(), schema.MaxLength(64)),
+		schema.StringField("barcode", schema.Optional(), schema.MaxLength(64)),
+		schema.StringField("title", schema.Required(), schema.MaxLength(200)),
+		schema.Int64Field("price_cents", schema.Required(), schema.DBComment("Current selling price in minor currency units")),
+		schema.Int64Field("compare_at_cents", schema.Optional(), schema.DBComment("Optional MSRP/strike-through price in minor units")),
+		schema.Int64Field("cost_cents", schema.Optional(), schema.DBComment("Internal unit cost in minor units")),
+		schema.StringField("currency", schema.Default("USD"), schema.MaxLength(3)),
+		schema.Int32Field("weight_grams", schema.Default(0)),
+		schema.JSONField("options", schema.Default("{}"), schema.DBComment("Variant option values, e.g. color/size")),
+		schema.Int32Field("position", schema.Default(0)),
+		schema.BoolField("is_active", schema.Default(true)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
 	}
 }
 
 func (ProductVariant) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("product_id", "Product", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("variants")),
+		schema.ForeignKeyField("product_id", "Product",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("variants"),
+		),
 	}
 }
 
-func (ProductVariant) Hooks() *schema.ModelHooks {
-	return schema.NewModelHooks().
-		WithBeforeSave(func(ctx context.Context, instance interface{}) error {
-			v, ok := instance.(*ProductVariant)
-			if !ok {
-				return nil
-			}
-			v.Sku = strings.ToUpper(strings.TrimSpace(v.Sku))
-			return nil
-		}).
-		WithClean(func(instance interface{}) error {
-			v, ok := instance.(*ProductVariant)
-			if !ok {
-				return nil
-			}
-			if v.StockQuantity < 0 {
-				return fmt.Errorf("variant stock_quantity cannot be negative")
-			}
-			if v.PriceOverride < 0 {
-				return fmt.Errorf("variant price_override cannot be negative")
-			}
-			return nil
-		})
-}
-
-// ProductReview stores customer ratings and reviews for products.
-type ProductReview struct {
-	ProductReviewGenerated
-}
-
-func (ProductReview) Fields() []schema.Field {
-	return []schema.Field{
-		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
-		schema.Int64Field("product_id", schema.Required()),
-		schema.Int64Field("customer_id", schema.Required()),
-		schema.Int64Field("order_id", schema.Optional()),
-		schema.Int32Field("rating", schema.Required(), schema.MinValue(1), schema.MaxValue(5)),
-		schema.StringField("title", schema.Required(), schema.MaxLength(160)),
-		schema.TextField("body", schema.Required()),
-		schema.BoolField("is_verified_purchase", schema.Required(), schema.Default(false)),
-		schema.StringField("status", schema.Required(), schema.MaxLength(24), schema.Default("approved")),
-		schema.Int32Field("helpful_count", schema.Required(), schema.Default(0)),
-		schema.DateTimeField("created_at", schema.AutoNowAdd()),
-	}
-}
-
-func (ProductReview) Meta() schema.Meta {
+func (ProductVariant) Meta() schema.Meta {
 	return schema.Meta{
-		TableName:         "product_reviews",
-		VerboseName:       "Product Review",
-		VerboseNamePlural: "Product Reviews",
-		OrderBy:           []string{"-created_at"},
+		TableName:    "product_variants",
+		TableComment: "Sellable product SKUs with integer minor-unit pricing",
+		API:          true,
+		OrderBy:      []string{"position", "id"},
 		Constraints: []schema.Constraint{
-			{Type: schema.ConstraintTypeUnique, Name: "uq_review_product_customer", Fields: []string{"product_id", "customer_id"}},
+			{
+				Name:      "chk_variants_price_nonneg",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "price_cents >= 0",
+			},
+			{
+				Name:      "chk_variants_compare_at_gte_price",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "compare_at_cents IS NULL OR compare_at_cents >= price_cents",
+			},
+			{
+				Name:      "chk_variants_cost_nonneg",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "cost_cents IS NULL OR cost_cents >= 0",
+			},
+			{
+				Name:      "chk_variants_weight_nonneg",
+				Type:      schema.ConstraintTypeCheck,
+				Condition: "weight_grams >= 0",
+			},
 		},
 		Indexes: []schema.Index{
-			{Name: "idx_reviews_product_status", Fields: []string{"product_id", "status"}},
+			{
+				Name:   "idx_variants_product_active",
+				Fields: []string{"product_id", "is_active"},
+			},
 		},
 	}
 }
 
-func (ProductReview) Relations() []schema.Relation {
+// ProductImage represents an ordered image attached to a product or specific variant.
+type ProductImage struct {
+	ProductImageGenerated
+}
+
+func (ProductImage) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("product_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("variant_id", schema.Optional(), schema.DBIndex()),
+		schema.URLField("url", schema.Required(), schema.MaxLength(500)),
+		schema.StringField("alt_text", schema.Optional(), schema.MaxLength(200)),
+		schema.Int32Field("position", schema.Default(0)),
+		schema.BoolField("is_primary", schema.Default(false)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
+	}
+}
+
+func (ProductImage) Relations() []schema.Relation {
 	return []schema.Relation{
-		schema.ForeignKeyField("product_id", "Product", schema.OnDelete(schema.CascadeCASCADE), schema.RelatedName("reviews")),
-	}
-}
-
-func (ProductReview) Hooks() *schema.ModelHooks {
-	return schema.NewModelHooks().
-		WithBeforeCreate(func(ctx context.Context, instance interface{}) error {
-			r, ok := instance.(*ProductReview)
-			if !ok {
-				return nil
-			}
-			if r.CreatedAt.IsZero() {
-				r.CreatedAt = time.Now().UTC()
-			}
-			if r.Status == "" {
-				r.Status = "approved"
-			}
-			return nil
-		}).
-		WithClean(func(instance interface{}) error {
-			r, ok := instance.(*ProductReview)
-			if !ok {
-				return nil
-			}
-			if r.Rating < 1 || r.Rating > 5 {
-				return fmt.Errorf("rating must be between 1 and 5")
-			}
-			switch r.Status {
-			case "pending", "approved", "rejected":
-			default:
-				return fmt.Errorf("invalid review status %q", r.Status)
-			}
-			return nil
-		}).
-		WithAfterSave(func(ctx context.Context, instance interface{}) error {
-			r, ok := instance.(*ProductReview)
-			if !ok {
-				return nil
-			}
-			if database := DBFromContext(ctx); database != nil {
-				return RecomputeProductRatingWithDB(ctx, database, r.ProductId)
-			}
-			if ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
-				return nil
-			}
-			return RecomputeProductRating(ctx, r.ProductId)
-		}).
-		WithAfterDelete(func(ctx context.Context, instance interface{}) error {
-			r, ok := instance.(*ProductReview)
-			if !ok {
-				return nil
-			}
-			if database := DBFromContext(ctx); database != nil {
-				return RecomputeProductRatingWithDB(ctx, database, r.ProductId)
-			}
-			if ProductReviewObjects.Database() == nil || ProductObjects.Database() == nil {
-				return nil
-			}
-			return RecomputeProductRating(ctx, r.ProductId)
-		})
-}
-
-// RecomputeProductRating recalculates rating_count and rating_average using orm.AggregateValues.
-func RecomputeProductRating(ctx context.Context, productID int64) error {
-	if database := DBFromContext(ctx); database != nil {
-		return RecomputeProductRatingWithDB(ctx, database, productID)
-	}
-	return recomputeProductRatingWithManagers(ctx, ProductReviewObjects, ProductObjects, productID)
-}
-
-// RecomputeProductRatingWithDB recalculates rating_count and rating_average against database.
-func RecomputeProductRatingWithDB(ctx context.Context, database *db.DB, productID int64) error {
-	if database == nil {
-		return nil
-	}
-	reviewMgr, err := orm.NewManagerWithDB[ProductReview]("product_reviews", database)
-	if err != nil {
-		return err
-	}
-	productMgr, err := orm.NewManagerWithDB[Product]("products", database)
-	if err != nil {
-		return err
-	}
-	return recomputeProductRatingWithManagers(ctx, reviewMgr, productMgr, productID)
-}
-
-func recomputeProductRatingWithManagers(
-	ctx context.Context,
-	reviewMgr *orm.Manager[ProductReview],
-	productMgr *orm.Manager[Product],
-	productID int64,
-) error {
-	qs, err := reviewMgr.Filter(
-		orm.And(
-			ProductReviewFieldsInstance.ProductId.Eq(productID),
-			ProductReviewFieldsInstance.Status.Eq("approved"),
+		schema.ForeignKeyField("product_id", "Product",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("images"),
 		),
-	)
-	if err != nil {
-		return err
+		schema.ForeignKeyField("variant_id", "ProductVariant",
+			schema.OnDelete(schema.CascadeSET_NULL),
+			schema.RelatedName("images"),
+		),
 	}
-	agg, err := orm.AggregateValues(ctx, qs, orm.Count("id"), orm.Avg("rating"))
-	if err != nil {
-		return err
+}
+
+func (ProductImage) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:    "product_images",
+		TableComment: "Ordered media assets for products and variants",
+		API:          true,
+		OrderBy:      []string{"position", "id"},
 	}
-	var cnt int32
-	if v, ok := agg["count"].(int64); ok {
-		cnt = int32(v)
+}
+
+// Tag represents a discovery tag assigned to products.
+type Tag struct {
+	TagGenerated
+}
+
+func (Tag) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("name", schema.Required(), schema.MaxLength(80)),
+		schema.StringField("slug", schema.Required(), schema.Unique(), schema.MaxLength(100)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
 	}
-	var avg float64
-	if v, ok := agg["avg"].(float64); ok {
-		avg = v
+}
+
+func (Tag) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:    "tags",
+		TableComment: "Product discovery tags",
+		API:          true,
+		OrderBy:      []string{"name"},
 	}
-	return productMgr.UpdateFields(ctx, productID, orm.UpdateMap{
-		"rating_count":   cnt,
-		"rating_average": avg,
-	})
+}
+
+// ProductTag links products and tags in a many-to-many join table.
+type ProductTag struct {
+	ProductTagGenerated
+}
+
+func (ProductTag) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("product_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("tag_id", schema.Required(), schema.DBIndex()),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+	}
+}
+
+func (ProductTag) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("product_id", "Product",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("product_tags"),
+		),
+		schema.ForeignKeyField("tag_id", "Tag",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("product_tags"),
+		),
+	}
+}
+
+func (ProductTag) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:      "product_tags",
+		TableComment:   "Many-to-many join table between products and tags",
+		API:            false,
+		UniqueTogether: [][]string{{"product_id", "tag_id"}},
+	}
+}
+
+// Collection represents a curated merchandising group of products.
+type Collection struct {
+	CollectionGenerated
+}
+
+func (Collection) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.StringField("title", schema.Required(), schema.MaxLength(160)),
+		schema.StringField("slug", schema.Required(), schema.Unique(), schema.MaxLength(180)),
+		schema.TextField("description", schema.Optional()),
+		schema.BoolField("is_active", schema.Default(true)),
+		schema.DateTimeField("starts_at", schema.Optional()),
+		schema.DateTimeField("ends_at", schema.Optional()),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+		schema.DateTimeField("updated_at", schema.AutoNow(), schema.Editable(false)),
+	}
+}
+
+func (Collection) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:    "collections",
+		TableComment: "Curated merchandising collections",
+		API:          true,
+		OrderBy:      []string{"title"},
+	}
+}
+
+// CollectionProduct links curated collections to ordered products.
+type CollectionProduct struct {
+	CollectionProductGenerated
+}
+
+func (CollectionProduct) Fields() []schema.Field {
+	return []schema.Field{
+		schema.Int64Field("id", schema.Primary(), schema.AutoIncrement()),
+		schema.Int64Field("collection_id", schema.Required(), schema.DBIndex()),
+		schema.Int64Field("product_id", schema.Required(), schema.DBIndex()),
+		schema.Int32Field("position", schema.Default(0)),
+		schema.DateTimeField("created_at", schema.AutoNowAdd(), schema.Editable(false)),
+	}
+}
+
+func (CollectionProduct) Relations() []schema.Relation {
+	return []schema.Relation{
+		schema.ForeignKeyField("collection_id", "Collection",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("collection_products"),
+		),
+		schema.ForeignKeyField("product_id", "Product",
+			schema.OnDelete(schema.CascadeCASCADE),
+			schema.RelatedName("collection_products"),
+		),
+	}
+}
+
+func (CollectionProduct) Meta() schema.Meta {
+	return schema.Meta{
+		TableName:      "collection_products",
+		TableComment:   "Ordered product membership inside collections",
+		API:            false,
+		UniqueTogether: [][]string{{"collection_id", "product_id"}},
+	}
 }

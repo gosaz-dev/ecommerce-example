@@ -1,9 +1,15 @@
+# Local environment with generated secrets (created by "saz new"). Do not commit.
 .env
-*.sqlite
-*.sqlite3
+
+# Build output
+/ecommerce-example
+*.exe
+*.test
+*.out
 *.db
-/ecommerce
-/server
 dist/
-coverage.out
-logs/
+
+# Playwright E2E dependencies & artifacts
+node_modules/
+playwright-report/
+test-results/

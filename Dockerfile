@@ -1,29 +1,20 @@
-FROM golang:1.26.9-alpine AS builder
+FROM golang:1.26.11-alpine AS builder
 
-WORKDIR /app
-
-# Copy go mod files
+WORKDIR /src
 COPY go.mod go.sum ./
 RUN go mod download
 
-# Copy source code
 COPY . .
+RUN CGO_ENABLED=0 GOOS=linux go build -trimpath -o /out/server ./cmd/server
 
-# Build the application
-RUN CGO_ENABLED=0 GOOS=linux go build -a -installsuffix cgo -o server ./cmd/server
+FROM alpine:3.21
 
-# Final stage
-FROM alpine:latest
+RUN apk --no-cache add ca-certificates tzdata wget
+WORKDIR /app
 
-RUN apk --no-cache add ca-certificates
-
-WORKDIR /root/
-
-COPY --from=builder /app/server .
-COPY --from=builder /app/config ./config
+COPY --from=builder /out/server /app/server
+COPY config ./config
+COPY migrations ./migrations
 
 EXPOSE 8000
-
-CMD ["./server"]
-
-
+CMD ["/app/server"]
