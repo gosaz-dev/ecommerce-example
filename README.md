@@ -1,6 +1,6 @@
 # Gosaz Shop: B2C and B2B E-Commerce Example
 
-Reference Go e-commerce application built with [Gosaz](https://github.com/gosaz-dev/gosaz) (`v0.7.0`) and PostgreSQL. It exercises Gosaz [models and AST codegen](https://gosaz-dev.github.io/gosaz/docs/models), [SQL migrations](https://gosaz-dev.github.io/gosaz/docs/migrations), [REST API viewsets](https://gosaz-dev.github.io/gosaz/docs/api/overview), [transactional operations](https://gosaz-dev.github.io/gosaz/docs/operations), [audit logging](https://gosaz-dev.github.io/gosaz/docs/audit-log), and the [embedded React admin panel](https://gosaz-dev.github.io/gosaz/docs/admin/overview) in one codebase.
+Reference Go e-commerce application built with [Gosaz](https://github.com/gosaz-dev/gosaz) (`v0.7.1`) and PostgreSQL. It exercises Gosaz [models and AST codegen](https://gosaz-dev.github.io/gosaz/docs/models), [SQL migrations](https://gosaz-dev.github.io/gosaz/docs/migrations), [REST API viewsets](https://gosaz-dev.github.io/gosaz/docs/api/overview), [transactional operations](https://gosaz-dev.github.io/gosaz/docs/operations), [audit logging](https://gosaz-dev.github.io/gosaz/docs/audit-log), and the [embedded React admin panel](https://gosaz-dev.github.io/gosaz/docs/admin/overview) in one codebase.
 
 ## What is inside
 
@@ -26,7 +26,7 @@ Generated with `saz generate` and migrated with `saz makemigrations`:
 ### Operations, API, admin, and storefront
 
 - `app/operations`: 15+ state transitions executed through `operation.Runner` and `audit.NewSQLSink` (`audit.FailClosed`), using `SELECT ... FOR UPDATE`, per-record `AuditDetails`, and post-commit `operation.Effect` callbacks for webhooks and restock alerts.
-- Gosaz `v0.7.0` runtime features: `schema.JSON` serialization with PostgreSQL GIN JSONB indexes, dynamic admin dashboard via `core.SetDashboardFunc`, merged `gosaz_audit_events` in `/admin/api/activity` and `/admin/api/{model}/{id}/history`, read-only `OperationOnlyFields` in admin fieldsets, `IdempotencyMiddleware` on `DatabaseStore` (`422` `IDEMPOTENCY_CONFLICT` on payload mismatch, `409` on in-flight collisions), Bearer/cookie `POST /api/auth/logout`, structured `logging.access` config, and RFC 7807 `application/problem+json` responses with `request_id`.
+- Gosaz `v0.7.1` runtime features: `schema.JSON` serialization with PostgreSQL GIN JSONB indexes, dynamic admin dashboard via `core.SetDashboardFunc`, merged `gosaz_audit_events` in `/admin/api/activity` and `/admin/api/{model}/{id}/history`, read-only `OperationOnlyFields` in admin fieldsets, `IdempotencyMiddleware` on `DatabaseStore` (`422` `IDEMPOTENCY_CONFLICT` on payload mismatch, `409` on in-flight collisions), Bearer/cookie `POST /api/auth/logout`, structured `logging.access` config, RFC 7807 `application/problem+json` responses with `request_id`, and the Swiss-minimal Admin UI with interactive calendar pickers and collapsible sections.
 - Admin (`/admin/`): typed `admin.Config[T]`, `admin/useradmin`, three server-driven plugins (`Analytics`, `Warehouse & Procurement`, `B2B Desk`), and an embedded React UI extension (`/admin/ext/commerce-ops/ops-center`) with custom field editors and action forms.
 - Storefront (`/`): self-hosted SVG assets, variant picker, product spec and review modal, cart drawer with coupon validation, gift card lookup, loyalty wallet, B2B RFQ portal, and idempotent checkout.
 
@@ -65,7 +65,7 @@ Sample gift cards: `GIFT-VIP-100` ($100.00), `GIFT-WELCOME-25` ($25.00).
 
 ```bash
 # Install saz matching go.mod
-go install github.com/gosaz-dev/gosaz/cmd/saz@v0.7.0
+go install github.com/gosaz-dev/gosaz/cmd/saz@v0.7.1
 
 # Start PostgreSQL only
 docker compose up -d --wait db

@@ -25,17 +25,28 @@ test.describe('Enterprise Admin Panel & Ops Command Center E2E', () => {
     await expect(page.getByText('Pending Payment').first()).toBeVisible();
     await expect(page.getByText('Ready to Ship').first()).toBeVisible();
 
-    // 4. Open Order #1 detail -> verify OperationOnly fields stay in declared Fieldsets as read-only.
+    // 4. Open Order #1 detail -> verify OperationOnly fields stay in declared Fieldsets as read-only & sections collapse.
     await page.goto('/admin/orders/1');
-    await expect(page.getByRole('heading', { name: 'Order Lifecycle' })).toBeVisible();
+    const lifecycleHeading = page.getByRole('heading', { name: 'Order Lifecycle' });
+    await expect(lifecycleHeading).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Financial Summary (Minor Units)' })).toBeVisible();
+    await lifecycleHeading.getByRole('button').click();
+    await expect(lifecycleHeading.getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+    await lifecycleHeading.getByRole('button').click();
+    await expect(lifecycleHeading.getByRole('button')).toHaveAttribute('aria-expanded', 'true');
 
-    // 5. Enterprise models list pages load with computed columns and write-only secret protection.
+    // 5. Enterprise models list pages load with computed columns, interactive date filter calendar, and write-only secret protection.
     await page.goto('/admin/company_accounts');
     await expect(page.getByText('Acme Design Studio')).toBeVisible();
 
     await page.goto('/admin/gift_cards');
     await expect(page.getByText('GIFT-VIP-100')).toBeVisible();
+    await page.getByTestId('filter-button').click();
+    await page.getByTestId('filter-expires_at-from-calendar-trigger').click();
+    await expect(page.locator('[data-date-popover="true"]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.locator('[data-date-popover="true"]')).toHaveCount(0);
+    await page.getByTestId('close-filters').click();
 
     await page.goto('/admin/purchase_orders');
     await expect(page.getByText('PO-2026-DEMO01')).toBeVisible();
