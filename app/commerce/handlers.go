@@ -60,7 +60,7 @@ func (s *Service) RegisterRoutes(router *server.Router, apiRouter *api.Router) {
 		}
 		gen := docs.NewOpenAPIGenerator("Gosaz Shop Enterprise Commerce API", "2.0.0").
 			WithRoutes(apiRouter.DocsRoutes())
-		gen.Description = "Enterprise B2C/B2B e-commerce platform built on Gosaz v0.7.0 and PostgreSQL."
+		gen.Description = "Enterprise B2C/B2B e-commerce platform built on Gosaz v0.7.1 and PostgreSQL."
 		gen.BaseURL = baseURL
 		gen.Handler().ServeHTTP(w, r)
 	})
